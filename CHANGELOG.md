@@ -4,6 +4,41 @@ Newest first. Each section is the text shown in the app when it offers that
 version, so it is written to be read there: plain prose, no markup, and the
 point of the release before the detail of it.
 
+## 1.5.4 — 2026-12-01
+
+A taskbar preview that keeps up.
+
+Pointing at Groovium on the taskbar shows Windows' own live picture of the
+window again, there the moment you point at it. Resting on it shows the
+window itself, where it is, instead of an empty frame with a spinner.
+
+The song's cover, name and progress are still there if you would rather have
+them: Settings, General, Taskbar preview, Cover. Resting on the cover shows a
+still picture of the window, since Windows takes both from the same place.
+
+HIGHLIGHTS
+· The taskbar preview is Windows' own live picture again, at once.
+· No more empty frame with a spinner when resting on the preview.
+· The cover preview is a setting, and no longer keeps you waiting.
+
+ALL CHANGES
+
+Taskbar
+· New setting, Settings › General › Taskbar preview: Window (the default),
+  Windows' own live picture, or Cover, the song drawn by Groovium.
+· Resting on the preview showed an empty window frame with a spinner, since
+  1.5.3 drew the preview itself and gave Windows nothing for that. It is the
+  window as it looks now.
+· With Cover, the preview comes at once: the last one drawn is handed over
+  while a fresh one is drawn, and a change of song is handed over before you
+  look. It used to keep a spinner up for seconds, and while a song played for
+  much longer.
+· With Cover, a preview asked for while Groovium was still starting is
+  answered as soon as it is ready, instead of waiting for the next time you
+  point at it.
+· A minimised Groovium's peek was a sliver of a few dozen pixels; it is the
+  window at the size it comes back at.
+
 ## 1.5.3 — 2026-11-27
 
 Groovium on the taskbar, and a right click of its own.

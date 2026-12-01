@@ -13,6 +13,18 @@ sıkıştırılmış yan cümlelerle yazılıyor; Türkçede aynı yapı, yükle
 sonunda bekleyen bir cümle demek. Kısa cümle kurun, yüklemi geciktirmeyin,
 "siz" diye hitap edin — arayüzün tamamı öyle yapıyor.
 
+## 1.5.4 — 2026-12-01
+
+Görev çubuğu önizlemesi artık bekletmiyor.
+
+Görev çubuğunda Groovium'un üstüne gelince yeniden Windows'un pencereden aldığı
+canlı görüntü çıkıyor, hem de anında. Üstünde beklediğinizde, dönen bir halkayla
+boş bir çerçeve yerine pencerenin kendisi yerinde görünür.
+
+Şarkının kapağı, adı ve ilerlemesi isterseniz hâlâ orada: Ayarlar, Genel,
+Görev çubuğu önizlemesi, Kapak. Kapakta, üstünde beklemek pencerenin sabit bir
+görüntüsünü gösterir. Çünkü Windows ikisini aynı yerden alıyor.
+
 ## 1.5.3 — 2026-11-27
 
 Görev çubuğunda Groovium ve kendi sağ tık menüsü.
