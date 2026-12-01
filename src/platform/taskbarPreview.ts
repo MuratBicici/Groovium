@@ -281,9 +281,17 @@ export function startTaskbarPreview(): () => void {
         return;
       }
       unlisten = stop;
-      // Windows may have asked before this was listening, and been left with
-      // nothing: asked again, now that the answer will be heard.
-      void invoke('taskbar_preview_changed').catch(() => {});
+      // Windows may have asked before this was listening, and is waiting for
+      // an answer it will not ask for again: given one now.
+      void invoke('taskbar_preview_asked')
+        .then((asked) => {
+          const size = asked as { width: number; height: number } | null;
+          if (!size || stopped) return;
+          lastSize = size;
+          lastAskAt = Date.now();
+          answer(size.width, size.height);
+        })
+        .catch(() => {});
     })
     .catch((err: unknown) => log('warn', 'taskbar', 'could not listen for the preview', err));
 

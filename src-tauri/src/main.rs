@@ -158,7 +158,7 @@ fn main() {
             tray::set_tray_labels,
             taskbar::taskbar_state,
             taskbar::taskbar_thumbnail,
-            taskbar::taskbar_preview_changed,
+            taskbar::taskbar_preview_asked,
             smtc::smtc_state,
             smtc::smtc_cover,
             config::save_settings,

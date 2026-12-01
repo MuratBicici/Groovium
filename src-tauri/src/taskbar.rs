@@ -78,6 +78,9 @@ pub struct PreviewSize {
 /// The last preview handed over, RGBA, kept to answer Windows with at once.
 static LAST_PREVIEW: Mutex<Option<(u32, u32, Vec<u8>)>> = Mutex::new(None);
 
+/// The size Windows last asked for the preview at.
+static LAST_ASK: Mutex<Option<PreviewSize>> = Mutex::new(None);
+
 /// Windows wants the preview at `size`.
 ///
 /// Answered at once with the last one drawn, if it fits, and the frontend
@@ -86,6 +89,7 @@ static LAST_PREVIEW: Mutex<Option<(u32, u32, Vec<u8>)>> = Mutex::new(None);
 /// round trip to the page took, every time. And the peek is likely next: the
 /// window's picture is taken now, so that it is ready when Windows asks.
 fn preview_asked(size: PreviewSize) {
+    *LAST_ASK.lock().unwrap_or_else(|e| e.into_inner()) = Some(size);
     #[cfg(windows)]
     {
         let held = LAST_PREVIEW.lock().unwrap_or_else(|e| e.into_inner());
@@ -128,15 +132,17 @@ pub fn taskbar_thumbnail(request: tauri::ipc::Request<'_>) -> Result<(), String>
     Ok(())
 }
 
-/// Have Windows ask for the preview again: once, when the page starts
-/// listening, in case it asked before anything could answer. Changes after
-/// that are handed over as they happen (`taskbar_thumbnail`), which replaces
-/// the picture in place; marking it out of date instead made Windows throw it
-/// away and show a spinner until a new one came.
+/// The size Windows last asked for the preview at, if it has asked.
+///
+/// For the page to answer the moment it starts listening. Windows asks as soon
+/// as the taskbar button is pointed at, which right after a start can be
+/// before the page is listening; the ask went nowhere, and Windows, waiting
+/// for its answer, did not ask again until it was pointed at again — half a
+/// minute of spinner in one report. Telling Windows to ask again did not help:
+/// it does not while it is still waiting.
 #[tauri::command]
-pub fn taskbar_preview_changed() {
-    #[cfg(windows)]
-    imp::invalidate_preview();
+pub fn taskbar_preview_asked() -> Option<PreviewSize> {
+    *LAST_ASK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn current() -> TaskbarState {
@@ -244,8 +250,8 @@ mod imp {
     use windows::Win32::Foundation::{HGLOBAL, RECT};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Dwm::{
-        DwmInvalidateIconicBitmaps, DwmSetIconicLivePreviewBitmap, DwmSetIconicThumbnail,
-        DwmSetWindowAttribute, DWMWA_FORCE_ICONIC_REPRESENTATION, DWMWA_HAS_ICONIC_BITMAP,
+        DwmSetIconicLivePreviewBitmap, DwmSetIconicThumbnail, DwmSetWindowAttribute,
+        DWMWA_FORCE_ICONIC_REPRESENTATION, DWMWA_HAS_ICONIC_BITMAP,
     };
     use windows::Win32::Graphics::Gdi::HBITMAP;
     use windows::Win32::Graphics::Gdi::{
@@ -753,13 +759,6 @@ mod imp {
             );
         }
         *PEEK_READY.lock().unwrap_or_else(|e| e.into_inner()) = Some((width, height, shown));
-    }
-
-    /// Have Windows ask for the preview again.
-    pub fn invalidate_preview() {
-        if let Some(hwnd) = window() {
-            let _ = unsafe { DwmInvalidateIconicBitmaps(hwnd) };
-        }
     }
 
     unsafe extern "system" fn listen(
