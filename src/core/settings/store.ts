@@ -10,6 +10,7 @@ import {
   type GlowKnob,
   type GlowListens,
   type PickAnimation,
+  type TaskbarPreview,
   type DropZone,
   type VolumeStyle,
   type VisualizerLook,
@@ -81,6 +82,7 @@ interface SettingsStore extends Settings {
   setGlowListens: (listens: GlowListens) => void;
   setVisualizerLook: (look: VisualizerLook) => void;
   setPickAnimation: (how: PickAnimation) => void;
+  setTaskbarPreview: (what: TaskbarPreview) => void;
   setBatterySaver: (on: boolean) => void;
   setBatterySaverOnBattery: (on: boolean) => void;
   setDropZone: (where: DropZone) => void;
@@ -367,6 +369,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => {
     const { visualizer, windowGlow, sleepWhenHidden, scale, themeFromCover } = get();
     const { glowStrength, glowSensitivity, glowSpeed, glowFlash, glowFlare, glowListens } = get();
     const { visualizerLook, visualizerBrightness, pickAnimation, batterySaver, batterySaverOnBattery, dropZone, volumeStyle } = get();
+    const { taskbarPreview } = get();
     const { equaliserOn, equaliserPreamp, equaliserBands, equaliserSaved } = get();
     const { backdrop, backdropBrightness, backdropSpread, backdropSpeed, backdropBreath, backdropDust } = get();
     const { lastSeenVersion, declinedVersion, lyricsOn, lyricsPlace, libraryTab, focusMinutes, focusVolume } = get();
@@ -399,6 +402,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => {
       glowListens,
       visualizerLook,
       pickAnimation,
+      taskbarPreview,
       batterySaver,
       batterySaverOnBattery,
       dropZone,
@@ -519,6 +523,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => {
     setGlowListens: (glowListens) => commit({ glowListens }),
     setVisualizerLook: (visualizerLook) => commit({ visualizerLook }),
     setPickAnimation: (pickAnimation) => commit({ pickAnimation }),
+    setTaskbarPreview: (taskbarPreview) => commit({ taskbarPreview }),
     setBatterySaver: (batterySaver) => commit({ batterySaver }),
     setBatterySaverOnBattery: (batterySaverOnBattery) => commit({ batterySaverOnBattery }),
     setDropZone: (dropZone) => commit({ dropZone }),

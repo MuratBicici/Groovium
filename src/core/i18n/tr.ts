@@ -609,6 +609,11 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
     'Spotify çekmecesinin oynatıcının hangi yanından açılacağı. Pencere yer açmak için o yöne doğru büyür, bu yüzden yanında boşluk olan tarafı seçin.',
   'settings.drawerSideLeft': 'Sol',
   'settings.drawerSideRight': 'Sağ',
+  'settings.taskbarPreview': 'Görev çubuğu önizlemesi',
+  'settings.taskbarPreviewHint':
+    'Görev çubuğunda Groovium’un üstüne gelince ne görüneceği: pencerenin kendisi, canlı olarak, ya da şarkının kapağı, adı ve ilerlemesi. Kapakta, üstünde beklemek pencerenin sabit bir görüntüsünü gösterir.',
+  'settings.taskbarPreviewWindow': 'Pencere',
+  'settings.taskbarPreviewCover': 'Kapak',
   'settings.windowBorder': 'Pencere çerçevesi',
   'settings.windowBorderHint': 'Vurgu renginde ince bir kenar çizgisi.',
   /** The bars behind the deck. The hint has to say what it listens to. */

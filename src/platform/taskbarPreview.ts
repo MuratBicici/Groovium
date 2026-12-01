@@ -1,4 +1,5 @@
 import { say } from '@/core/i18n';
+import { useSettingsStore } from '@/core/settings/store';
 import { usePlayerStore } from '@/core/store';
 import type { TrackMetadata } from '@/core/types';
 import { isTauri } from '@/core/utils/env';
@@ -236,9 +237,22 @@ export function startTaskbarPreview(): () => void {
   let lastSize: { width: number; height: number } | null = null;
   let lastAskAt = 0;
 
+  const drawn = () => useSettingsStore.getState().taskbarPreview === 'cover';
+
   const changed = () => {
-    if (lastSize) answer(lastSize.width, lastSize.height);
+    if (lastSize && drawn()) answer(lastSize.width, lastSize.height);
   };
+
+  // Which preview Windows shows follows the setting, from the stored one on.
+  const tellMode = () => {
+    void invoke('taskbar_preview_mode', { drawn: drawn() }).catch((err: unknown) =>
+      log('warn', 'taskbar', 'could not change which preview Windows shows', err),
+    );
+  };
+  const unsubscribeMode = useSettingsStore.subscribe((s, prev) => {
+    if (s.taskbarPreview !== prev.taskbarPreview) tellMode();
+  });
+  tellMode();
 
   const answer = (width: number, height: number) => {
     const { currentTrack, positionMs, durationMs } = usePlayerStore.getState();
@@ -309,6 +323,7 @@ export function startTaskbarPreview(): () => void {
     stopped = true;
     unlisten?.();
     unsubscribe();
+    unsubscribeMode();
     clearInterval(ticking);
   };
 }

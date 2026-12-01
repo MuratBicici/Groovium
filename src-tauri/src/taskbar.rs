@@ -1,8 +1,9 @@
 //! Groovium on the taskbar: the preview drawn for it, and the buttons under
 //! that preview — like, previous, play or pause, and next.
 //!
-//! The preview is the song: its cover, its name and how far it has got, or a
-//! plain square with a note when nothing is on. Left to Windows it would be a
+//! The preview, if the person chose it (Settings, "Cover"), is the song: its
+//! cover, its name and how far it has got, or a plain square with a note when
+//! nothing is on; otherwise it is Windows' own live picture of the window. Left to Windows it would be a
 //! picture of the window, which is mostly transparent, and on the left with the
 //! drawer shut is a page reaching past its own edge. Windows asks for it at the
 //! size it wants (`WM_DWMSENDICONICTHUMBNAIL`); this asks the frontend, which
@@ -81,6 +82,28 @@ static LAST_PREVIEW: Mutex<Option<(u32, u32, Vec<u8>)>> = Mutex::new(None);
 /// The size Windows last asked for the preview at.
 static LAST_ASK: Mutex<Option<PreviewSize>> = Mutex::new(None);
 
+/// Whether the preview and the peek are drawn here (the setting's "Cover"),
+/// rather than Windows' own live picture of the window ("Window").
+static DRAWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Which preview the taskbar shows: drawn here, or Windows' own.
+///
+/// Windows' own is live and there the moment the taskbar is pointed at, peek
+/// included. Drawn here, it is the song's cover, name and progress, but
+/// Windows then takes the peek from here too, and that can only be a picture
+/// of the window as it was, not the window moving. Windows does not let the
+/// two be split, so it is the person's choice which they would rather have.
+#[tauri::command]
+pub fn taskbar_preview_mode(drawn: bool) {
+    let was = DRAWN.swap(drawn, std::sync::atomic::Ordering::SeqCst);
+    #[cfg(windows)]
+    if was != drawn || drawn {
+        imp::set_drawn(drawn);
+    }
+    #[cfg(not(windows))]
+    let _ = was;
+}
+
 /// Windows wants the preview at `size`.
 ///
 /// Answered at once with the last one drawn, if it fits, and the frontend
@@ -89,6 +112,9 @@ static LAST_ASK: Mutex<Option<PreviewSize>> = Mutex::new(None);
 /// round trip to the page took, every time. And the peek is likely next: the
 /// window's picture is taken now, so that it is ready when Windows asks.
 fn preview_asked(size: PreviewSize) {
+    if !DRAWN.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
     *LAST_ASK.lock().unwrap_or_else(|e| e.into_inner()) = Some(size);
     #[cfg(windows)]
     {
@@ -386,21 +412,6 @@ mod imp {
         });
         let _ = button_created();
         WINDOW.store(hwnd.0 as isize, Ordering::SeqCst);
-        // The preview is drawn here rather than taken from the window.
-        let on = BOOL::from(true);
-        for attribute in [DWMWA_FORCE_ICONIC_REPRESENTATION, DWMWA_HAS_ICONIC_BITMAP] {
-            let set = unsafe {
-                DwmSetWindowAttribute(
-                    hwnd,
-                    attribute,
-                    &on as *const BOOL as *const _,
-                    size_of::<BOOL>() as u32,
-                )
-            };
-            if let Err(e) = set {
-                log::warn!("[taskbar] the preview stays Windows' own: {e}");
-            }
-        }
         if !unsafe { SetWindowSubclass(hwnd, Some(listen), SUBCLASS_ID, 0) }.as_bool() {
             log::warn!("[taskbar] could not listen for presses on the preview's buttons");
         }
@@ -592,6 +603,25 @@ mod imp {
             Err(e) => log::warn!("[taskbar] Windows did not take the preview: {e}"),
         }
         let _ = unsafe { DeleteObject(bitmap.into()) };
+    }
+
+    /// Tell Windows whether it takes the preview and the peek from here.
+    pub fn set_drawn(drawn: bool) {
+        let Some(hwnd) = window() else { return };
+        let on = BOOL::from(drawn);
+        for attribute in [DWMWA_FORCE_ICONIC_REPRESENTATION, DWMWA_HAS_ICONIC_BITMAP] {
+            let set = unsafe {
+                DwmSetWindowAttribute(
+                    hwnd,
+                    attribute,
+                    &on as *const BOOL as *const _,
+                    size_of::<BOOL>() as u32,
+                )
+            };
+            if let Err(e) = set {
+                log::warn!("[taskbar] could not change which preview Windows shows: {e}");
+            }
+        }
     }
 
     /// The page, for the peek: what the window looks like.

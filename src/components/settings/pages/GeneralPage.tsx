@@ -15,6 +15,8 @@ export function GeneralPage() {
   const alwaysOnTop = useSettingsStore((s) => s.alwaysOnTop);
   const setAlwaysOnTop = useSettingsStore((s) => s.setAlwaysOnTop);
   const drawerSide = useSettingsStore((s) => s.drawerSide);
+  const taskbarPreview = useSettingsStore((s) => s.taskbarPreview);
+  const setTaskbarPreview = useSettingsStore((s) => s.setTaskbarPreview);
   const setDrawerSide = useSettingsStore((s) => s.setDrawerSide);
   const reduceMotion = useSettingsStore((s) => s.reduceMotion);
   const setReduceMotion = useSettingsStore((s) => s.setReduceMotion);
@@ -73,6 +75,22 @@ export function GeneralPage() {
             </Choice>
           </div>
         </Field>
+        {/* Only where there is a taskbar to show it on. */}
+        {isTauri() && (
+          <>
+            <CardDivider />
+            <Field label={t('settings.taskbarPreview')} hint={t('settings.taskbarPreviewHint')}>
+              <div className="flex gap-1.5">
+                <Choice active={taskbarPreview === 'window'} onClick={() => setTaskbarPreview('window')}>
+                  {t('settings.taskbarPreviewWindow')}
+                </Choice>
+                <Choice active={taskbarPreview === 'cover'} onClick={() => setTaskbarPreview('cover')}>
+                  {t('settings.taskbarPreviewCover')}
+                </Choice>
+              </div>
+            </Field>
+          </>
+        )}
       </Group>
 
       <Group title={t('settings.motion')}>

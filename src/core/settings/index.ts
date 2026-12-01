@@ -170,6 +170,12 @@ export interface Settings {
    */
   pickAnimation: PickAnimation;
   /**
+   * What the taskbar shows when Groovium is pointed at: Windows' own live
+   * picture of the window, or the song's cover, name and progress drawn here
+   * (whose peek can only be a still picture). See `src-tauri/src/taskbar.rs`.
+   */
+  taskbarPreview: TaskbarPreview;
+  /**
    * Battery saver, turned on by hand: everything that moves is drawn thirty
    * times a second instead of sixty. See `pace`.
    */
@@ -283,6 +289,9 @@ export type VolumeStyle = 'knob' | 'slider';
 /** How a pressed song's record comes to the deck; see `pickAnimation`. */
 export type PickAnimation = 'arc' | 'meteor';
 
+/** What the taskbar shows for Groovium; see `taskbarPreview`. */
+export type TaskbarPreview = 'window' | 'cover';
+
 /** Which of the edge light's dials the settings panel is moving. */
 export const GLOW_KNOBS = [
   'glowStrength',
@@ -330,6 +339,7 @@ export const DEFAULT_SETTINGS: Settings = {
   glowListens: 'all',
   visualizerLook: 'grooves',
   pickAnimation: 'meteor',
+  taskbarPreview: 'window',
   batterySaver: false,
   batterySaverOnBattery: true,
   dropZone: 'dock',
@@ -399,6 +409,7 @@ export async function loadSettings(): Promise<Settings> {
     if (settings.glowListens !== 'bass') settings.glowListens = 'all';
     if (settings.visualizerLook !== 'blocks') settings.visualizerLook = 'grooves';
     if (settings.pickAnimation !== 'arc') settings.pickAnimation = 'meteor';
+    if (settings.taskbarPreview !== 'cover') settings.taskbarPreview = 'window';
     if (settings.dropZone !== 'mat') settings.dropZone = 'dock';
     if (settings.volumeStyle !== 'knob') settings.volumeStyle = 'slider';
     settings.equaliserOn = settings.equaliserOn === true;

@@ -628,6 +628,11 @@ export const en = {
     'Which side of the player the Spotify drawer opens on. The window grows that way to make room, so pick the side with space next to it.',
   'settings.drawerSideLeft': 'Left',
   'settings.drawerSideRight': 'Right',
+  'settings.taskbarPreview': 'Taskbar preview',
+  'settings.taskbarPreviewHint':
+    'What shows when you point at Groovium on the taskbar: the window itself, live, or the song’s cover, name and progress. With the cover, resting on it shows a still picture of the window.',
+  'settings.taskbarPreviewWindow': 'Window',
+  'settings.taskbarPreviewCover': 'Cover',
   'settings.windowBorder': 'Window border',
   'settings.windowBorderHint': 'A hairline around the widget in the accent colour.',
   /** The bars behind the deck. The hint has to say what it listens to. */

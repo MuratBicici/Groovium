@@ -159,6 +159,7 @@ fn main() {
             taskbar::taskbar_state,
             taskbar::taskbar_thumbnail,
             taskbar::taskbar_preview_asked,
+            taskbar::taskbar_preview_mode,
             smtc::smtc_state,
             smtc::smtc_cover,
             config::save_settings,
