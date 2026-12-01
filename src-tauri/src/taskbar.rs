@@ -145,15 +145,53 @@ fn pressed(id: u32) {
 }
 
 /// Put the buttons under the main window's preview. Once, at startup.
-pub fn attach(app: &AppHandle, window: &tauri::Window) {
+pub fn attach(app: &AppHandle, window: &tauri::WebviewWindow) {
     let _ = APP.set(app.clone());
     #[cfg(windows)]
-    match window.hwnd() {
-        Ok(hwnd) => imp::attach(windows::Win32::Foundation::HWND(hwnd.0)),
-        Err(e) => log::warn!("[taskbar] no window to put buttons under: {e}"),
+    {
+        let _ = imp::PEEK_PAGE.set(window.clone());
+        match window.hwnd() {
+            Ok(hwnd) => imp::attach(windows::Win32::Foundation::HWND(hwnd.0)),
+            Err(e) => log::warn!("[taskbar] no window to put buttons under: {e}"),
+        }
     }
     #[cfg(not(windows))]
     let _ = window;
+}
+
+/// The part of a capture of the page that the window shows, `width` by
+/// `height`, from a capture `from_width` by `from_height` (RGBA).
+///
+/// The page is the window's height, and as wide as the window or wider: with
+/// the drawer on the left it reaches past the window's left edge
+/// (`shell::place_window`), so the window shows its right-hand end. A capture
+/// at another scale than the window's is brought to it, nearest pixel.
+pub(crate) fn visible_part(
+    rgba: &[u8],
+    from_width: u32,
+    from_height: u32,
+    width: u32,
+    height: u32,
+) -> Vec<u8> {
+    let mut out = vec![0u8; (width * height * 4) as usize];
+    if from_width == 0 || from_height == 0 || width == 0 || height == 0 {
+        return out;
+    }
+    let scale = f64::from(from_height) / f64::from(height);
+    let shown = (f64::from(width) * scale)
+        .round()
+        .min(f64::from(from_width));
+    let left = f64::from(from_width) - shown;
+    for y in 0..height {
+        let sy = (((f64::from(y) + 0.5) * scale) as u32).min(from_height - 1);
+        for x in 0..width {
+            let sx = ((left + (f64::from(x) + 0.5) * scale) as u32).min(from_width - 1);
+            let from = ((sy * from_width + sx) * 4) as usize;
+            let to = ((y * width + x) * 4) as usize;
+            out[to..to + 4].copy_from_slice(&rgba[from..from + 4]);
+        }
+    }
+    out
 }
 
 /// What the buttons show now.
@@ -179,28 +217,36 @@ mod imp {
     use std::cell::RefCell;
     use std::sync::atomic::{AtomicIsize, Ordering};
     use std::sync::OnceLock;
+    use webview2_com::CapturePreviewCompletedHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
     use windows::core::w;
     use windows::core::BOOL;
+    use windows::Win32::Foundation::{HGLOBAL, RECT};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::Graphics::Dwm::{
-        DwmInvalidateIconicBitmaps, DwmSetIconicThumbnail, DwmSetWindowAttribute,
-        DWMWA_FORCE_ICONIC_REPRESENTATION, DWMWA_HAS_ICONIC_BITMAP,
+        DwmInvalidateIconicBitmaps, DwmSetIconicLivePreviewBitmap, DwmSetIconicThumbnail,
+        DwmSetWindowAttribute, DWMWA_FORCE_ICONIC_REPRESENTATION, DWMWA_HAS_ICONIC_BITMAP,
     };
+    use windows::Win32::Graphics::Gdi::HBITMAP;
     use windows::Win32::Graphics::Gdi::{
         CreateDIBSection, DeleteObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
     };
+    use windows::Win32::System::Com::StructuredStorage::CreateStreamOnHGlobal;
     use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+    use windows::Win32::System::Com::{IStream, STREAM_SEEK_SET};
     use windows::Win32::UI::HiDpi::GetDpiForWindow;
     use windows::Win32::UI::Shell::{
         DefSubclassProc, ITaskbarList3, SetWindowSubclass, TaskbarList, THBF_DISABLED,
         THBF_ENABLED, THBF_HIDDEN, THBN_CLICKED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THUMBBUTTON,
     };
+    use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateIconFromResourceEx, DestroyIcon, IsWindowVisible, RegisterWindowMessageW, HICON,
         LR_DEFAULTCOLOR, WM_COMMAND, WM_DPICHANGED,
     };
 
     const WM_DWMSENDICONICTHUMBNAIL: u32 = 0x0323;
+    const WM_DWMSENDICONICLIVEPREVIEWBITMAP: u32 = 0x0326;
 
     /// The main window, for the preview's calls, which come from a command.
     static WINDOW: AtomicIsize = AtomicIsize::new(0);
@@ -458,9 +504,8 @@ mod imp {
         }
     }
 
-    /// Hand Windows the preview the frontend drew. It keeps a copy.
-    pub fn show_preview(rgba: &[u8], width: u32, height: u32) {
-        let Some(hwnd) = window() else { return };
+    /// A bitmap Windows can take, from RGBA: premultiplied BGRA, top row first.
+    fn bitmap_of(rgba: &[u8], width: u32, height: u32) -> Option<HBITMAP> {
         let info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -480,11 +525,11 @@ mod imp {
                 Ok(bitmap) if !bits.is_null() => bitmap,
                 Ok(bitmap) => {
                     let _ = unsafe { DeleteObject(bitmap.into()) };
-                    return;
+                    return None;
                 }
                 Err(e) => {
                     log::warn!("[taskbar] no bitmap for the preview: {e}");
-                    return;
+                    return None;
                 }
             };
         // RGBA to the premultiplied BGRA Windows reads.
@@ -497,6 +542,15 @@ mod imp {
             to[2] = pre(from[0]);
             to[3] = from[3];
         }
+        Some(bitmap)
+    }
+
+    /// Hand Windows the preview the frontend drew. It keeps a copy.
+    pub fn show_preview(rgba: &[u8], width: u32, height: u32) {
+        let Some(hwnd) = window() else { return };
+        let Some(bitmap) = bitmap_of(rgba, width, height) else {
+            return;
+        };
         match unsafe { DwmSetIconicThumbnail(hwnd, bitmap, 0) } {
             Ok(()) => {
                 static SAID: std::sync::atomic::AtomicBool =
@@ -508,6 +562,132 @@ mod imp {
                 }
             }
             Err(e) => log::warn!("[taskbar] Windows did not take the preview: {e}"),
+        }
+        let _ = unsafe { DeleteObject(bitmap.into()) };
+    }
+
+    /// The page, for the peek: what the window looks like.
+    pub(super) static PEEK_PAGE: OnceLock<tauri::WebviewWindow> = OnceLock::new();
+
+    /// Windows wants the window as it looks, for the peek over the preview.
+    ///
+    /// Drawing the preview ourselves means drawing the peek too: Windows no
+    /// longer takes either from the window, and left without one it showed an
+    /// empty frame with a spinner (issue #3). A capture of the window from
+    /// outside comes back black — the page is drawn by the webview's own
+    /// process — so the webview captures its page, and the part the window
+    /// shows is handed over when the capture is done.
+    fn peek() {
+        let Some(page) = PEEK_PAGE.get() else { return };
+        let asked = page.with_webview(|platform| {
+            let controller = platform.controller();
+            let capture = || -> windows::core::Result<()> {
+                let core = unsafe { controller.CoreWebView2() }?;
+                let stream: IStream = unsafe { CreateStreamOnHGlobal(HGLOBAL::default(), true) }?;
+                let reading = stream.clone();
+                let done = CapturePreviewCompletedHandler::create(Box::new(move |result| {
+                    if let Err(e) = result {
+                        log::warn!("[taskbar] the page could not be captured for the peek: {e}");
+                        return Ok(());
+                    }
+                    match read_all(&reading) {
+                        Some(png) => give_peek(&png),
+                        None => log::warn!("[taskbar] the page's capture could not be read"),
+                    }
+                    Ok(())
+                }));
+                unsafe {
+                    core.CapturePreview(
+                        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
+                        &stream,
+                        &done,
+                    )
+                }
+            };
+            if let Err(e) = capture() {
+                log::warn!("[taskbar] could not capture the page for the peek: {e}");
+            }
+        });
+        if let Err(e) = asked {
+            log::warn!("[taskbar] no page to capture for the peek: {e}");
+        }
+    }
+
+    /// Everything in a stream, from the top.
+    fn read_all(stream: &IStream) -> Option<Vec<u8>> {
+        unsafe { stream.Seek(0, STREAM_SEEK_SET, None) }.ok()?;
+        let mut out = Vec::new();
+        let mut chunk = vec![0u8; 64 * 1024];
+        loop {
+            let mut read = 0u32;
+            let hr = unsafe {
+                stream.Read(
+                    chunk.as_mut_ptr().cast(),
+                    chunk.len() as u32,
+                    Some(&mut read),
+                )
+            };
+            if hr.is_err() {
+                return None;
+            }
+            if read == 0 {
+                break;
+            }
+            out.extend_from_slice(&chunk[..read as usize]);
+        }
+        Some(out)
+    }
+
+    /// The captured page, cut to what the window shows, to Windows.
+    fn give_peek(png_bytes: &[u8]) {
+        let Some(hwnd) = window() else { return };
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(png_bytes));
+        decoder.set_transformations(
+            png::Transformations::normalize_to_color8() | png::Transformations::ALPHA,
+        );
+        let Ok(mut reader) = decoder.read_info() else {
+            return;
+        };
+        let Some(size) = reader.output_buffer_size() else {
+            return;
+        };
+        let mut buf = vec![0u8; size];
+        let Ok(info) = reader.next_frame(&mut buf) else {
+            return;
+        };
+        if info.color_type != png::ColorType::Rgba {
+            log::warn!("[taskbar] the page's capture came as {:?}", info.color_type);
+            return;
+        }
+        let mut client = RECT::default();
+        if unsafe { GetClientRect(hwnd, &mut client) }.is_err() {
+            return;
+        }
+        let width = (client.right - client.left).max(0) as u32;
+        let height = (client.bottom - client.top).max(0) as u32;
+        let shown = super::visible_part(
+            &buf[..info.buffer_size()],
+            info.width,
+            info.height,
+            width,
+            height,
+        );
+        let Some(bitmap) = bitmap_of(&shown, width, height) else {
+            return;
+        };
+        match unsafe { DwmSetIconicLivePreviewBitmap(hwnd, bitmap, None, 0) } {
+            Ok(()) => {
+                static SAID: std::sync::atomic::AtomicBool =
+                    std::sync::atomic::AtomicBool::new(false);
+                if !SAID.swap(true, Ordering::SeqCst) {
+                    log::info!(
+                        "[taskbar] the peek is the page, {width}x{height} of a {}x{} capture, the first time",
+                        info.width,
+                        info.height
+                    );
+                }
+            }
+            Err(e) => log::warn!("[taskbar] Windows did not take the peek: {e}"),
         }
         let _ = unsafe { DeleteObject(bitmap.into()) };
     }
@@ -538,6 +718,9 @@ mod imp {
         } else if msg == WM_COMMAND && ((wparam.0 >> 16) & 0xffff) as u32 == THBN_CLICKED {
             pressed((wparam.0 & 0xffff) as u32);
             return LRESULT(0);
+        } else if msg == WM_DWMSENDICONICLIVEPREVIEWBITMAP {
+            peek();
+            return LRESULT(0);
         } else if msg == WM_DWMSENDICONICTHUMBNAIL {
             let size = super::PreviewSize {
                 width: ((lparam.0 >> 16) & 0xffff) as u32,
@@ -562,6 +745,35 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A capture `w` by `h` whose pixels hold their own column in red.
+    fn columns(w: u32, h: u32) -> Vec<u8> {
+        (0..h)
+            .flat_map(|_| (0..w).flat_map(|x| [x as u8, 0, 0, 255]))
+            .collect()
+    }
+
+    #[test]
+    fn the_window_shows_all_of_a_page_its_own_size() {
+        let page = columns(4, 2);
+        assert_eq!(visible_part(&page, 4, 2, 4, 2), page);
+    }
+
+    #[test]
+    fn the_window_shows_the_right_hand_end_of_a_page_reaching_past_it() {
+        // A page 6 wide behind a window 2 wide: columns 4 and 5.
+        let shown = visible_part(&columns(6, 2), 6, 2, 2, 2);
+        let reds: Vec<u8> = shown.chunks(4).map(|p| p[0]).collect();
+        assert_eq!(reds, vec![4, 5, 4, 5]);
+    }
+
+    #[test]
+    fn a_capture_at_twice_the_scale_is_brought_to_the_window() {
+        // 8 by 4 behind a window 2 by 2: its right half, every other pixel.
+        let shown = visible_part(&columns(8, 4), 8, 4, 2, 2);
+        let reds: Vec<u8> = shown.chunks(4).map(|p| p[0]).collect();
+        assert_eq!(reds, vec![5, 7, 5, 7]);
+    }
 
     #[test]
     fn each_button_asks_for_its_own_command() {

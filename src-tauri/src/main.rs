@@ -85,7 +85,7 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 shell::undress(&window.as_ref().window());
                 // Like, previous, play and next under its preview on the taskbar.
-                taskbar::attach(app.handle(), &window.as_ref().window());
+                taskbar::attach(app.handle(), &window);
                 // And Windows' own media controls: the volume-key box, the lock screen.
                 smtc::attach(app.handle(), &window.as_ref().window());
             }
