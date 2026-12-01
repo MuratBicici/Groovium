@@ -75,8 +75,28 @@ pub struct PreviewSize {
     pub height: u32,
 }
 
-/// Windows wants the preview at `size`: the frontend draws it.
+/// The last preview handed over, RGBA, kept to answer Windows with at once.
+static LAST_PREVIEW: Mutex<Option<(u32, u32, Vec<u8>)>> = Mutex::new(None);
+
+/// Windows wants the preview at `size`.
+///
+/// Answered at once with the last one drawn, if it fits, and the frontend
+/// draws a fresh one, which replaces it where it stands. Waiting for the
+/// drawing before answering kept a spinner on the taskbar for as long as the
+/// round trip to the page took, every time. And the peek is likely next: the
+/// window's picture is taken now, so that it is ready when Windows asks.
 fn preview_asked(size: PreviewSize) {
+    #[cfg(windows)]
+    {
+        let held = LAST_PREVIEW.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((width, height, rgba)) = held.as_ref() {
+            if *width <= size.width && *height <= size.height {
+                imp::show_preview(rgba, *width, *height);
+            }
+        }
+        drop(held);
+        imp::prepare_peek();
+    }
     if let Some(app) = APP.get() {
         if let Err(e) = app.emit(PREVIEW_EVENT, size) {
             log::warn!("[taskbar] could not ask for the preview: {e}");
@@ -104,16 +124,15 @@ pub fn taskbar_thumbnail(request: tauri::ipc::Request<'_>) -> Result<(), String>
     }
     #[cfg(windows)]
     imp::show_preview(rgba, width, height);
+    *LAST_PREVIEW.lock().unwrap_or_else(|e| e.into_inner()) = Some((width, height, rgba.clone()));
     Ok(())
 }
 
-/// Something in the preview changed: have Windows ask for it again.
-///
-/// Every time, on screen or not. Windows keeps the last preview it was given
-/// and shows it until told it is out of date, so a song started while the
-/// preview was away came up as "nothing playing" the next time it was pointed
-/// at. Being told costs nothing: Windows only marks it, and asks when it
-/// actually shows it.
+/// Have Windows ask for the preview again: once, when the page starts
+/// listening, in case it asked before anything could answer. Changes after
+/// that are handed over as they happen (`taskbar_thumbnail`), which replaces
+/// the picture in place; marking it out of date instead made Windows throw it
+/// away and show a spinner until a new one came.
 #[tauri::command]
 pub fn taskbar_preview_changed() {
     #[cfg(windows)]
@@ -216,6 +235,7 @@ mod imp {
     use super::{current, pressed, TaskbarState, LIKE, NEXT, PLAY_PAUSE, PREVIOUS};
     use std::cell::RefCell;
     use std::sync::atomic::{AtomicIsize, Ordering};
+    use std::sync::Mutex;
     use std::sync::OnceLock;
     use webview2_com::CapturePreviewCompletedHandler;
     use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
@@ -239,10 +259,12 @@ mod imp {
         DefSubclassProc, ITaskbarList3, SetWindowSubclass, TaskbarList, THBF_DISABLED,
         THBF_ENABLED, THBF_HIDDEN, THBN_CLICKED, THB_FLAGS, THB_ICON, THB_TOOLTIP, THUMBBUTTON,
     };
-    use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateIconFromResourceEx, DestroyIcon, IsWindowVisible, RegisterWindowMessageW, HICON,
         LR_DEFAULTCOLOR, WM_COMMAND, WM_DPICHANGED,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetClientRect, GetWindowPlacement, IsIconic, WINDOWPLACEMENT,
     };
 
     const WM_DWMSENDICONICTHUMBNAIL: u32 = 0x0323;
@@ -569,6 +591,36 @@ mod imp {
     /// The page, for the peek: what the window looks like.
     pub(super) static PEEK_PAGE: OnceLock<tauri::WebviewWindow> = OnceLock::new();
 
+    /// The window's picture as last taken: RGBA, the size the peek shows it.
+    static PEEK_READY: Mutex<Option<(u32, u32, Vec<u8>)>> = Mutex::new(None);
+
+    /// Take the window's picture ahead of the peek, and hand it over.
+    pub fn prepare_peek() {
+        peek();
+    }
+
+    /// Windows wants the peek now: the picture taken last, at once, and a
+    /// fresh one after it.
+    fn peek_now() {
+        if let Some(hwnd) = window() {
+            let held = PEEK_READY.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some((width, height, rgba)) = held.as_ref() {
+                set_peek(hwnd, rgba, *width, *height);
+            }
+        }
+        peek();
+    }
+
+    fn set_peek(hwnd: HWND, rgba: &[u8], width: u32, height: u32) {
+        let Some(bitmap) = bitmap_of(rgba, width, height) else {
+            return;
+        };
+        if let Err(e) = unsafe { DwmSetIconicLivePreviewBitmap(hwnd, bitmap, None, 0) } {
+            log::warn!("[taskbar] Windows did not take the peek: {e}");
+        }
+        let _ = unsafe { DeleteObject(bitmap.into()) };
+    }
+
     /// Windows wants the window as it looks, for the peek over the preview.
     ///
     /// Drawing the preview ourselves means drawing the peek too: Windows no
@@ -638,6 +690,28 @@ mod imp {
         Some(out)
     }
 
+    /// The size the peek shows the window at: the window's own, or, minimised,
+    /// the size it comes back at. Minimised, a window is a parked caption of a
+    /// couple of hundred pixels by a few dozen, and the peek of one was a page
+    /// cut down to that: a sliver over the desktop.
+    fn peek_size(hwnd: HWND) -> Option<(u32, u32)> {
+        let rect = if unsafe { IsIconic(hwnd) }.as_bool() {
+            let mut placement = WINDOWPLACEMENT {
+                length: size_of::<WINDOWPLACEMENT>() as u32,
+                ..Default::default()
+            };
+            unsafe { GetWindowPlacement(hwnd, &mut placement) }.ok()?;
+            placement.rcNormalPosition
+        } else {
+            let mut client = RECT::default();
+            unsafe { GetClientRect(hwnd, &mut client) }.ok()?;
+            client
+        };
+        let width = (rect.right - rect.left).max(0) as u32;
+        let height = (rect.bottom - rect.top).max(0) as u32;
+        (width > 0 && height > 0).then_some((width, height))
+    }
+
     /// The captured page, cut to what the window shows, to Windows.
     fn give_peek(png_bytes: &[u8]) {
         let Some(hwnd) = window() else { return };
@@ -659,12 +733,9 @@ mod imp {
             log::warn!("[taskbar] the page's capture came as {:?}", info.color_type);
             return;
         }
-        let mut client = RECT::default();
-        if unsafe { GetClientRect(hwnd, &mut client) }.is_err() {
+        let Some((width, height)) = peek_size(hwnd) else {
             return;
-        }
-        let width = (client.right - client.left).max(0) as u32;
-        let height = (client.bottom - client.top).max(0) as u32;
+        };
         let shown = super::visible_part(
             &buf[..info.buffer_size()],
             info.width,
@@ -672,24 +743,16 @@ mod imp {
             width,
             height,
         );
-        let Some(bitmap) = bitmap_of(&shown, width, height) else {
-            return;
-        };
-        match unsafe { DwmSetIconicLivePreviewBitmap(hwnd, bitmap, None, 0) } {
-            Ok(()) => {
-                static SAID: std::sync::atomic::AtomicBool =
-                    std::sync::atomic::AtomicBool::new(false);
-                if !SAID.swap(true, Ordering::SeqCst) {
-                    log::info!(
-                        "[taskbar] the peek is the page, {width}x{height} of a {}x{} capture, the first time",
-                        info.width,
-                        info.height
-                    );
-                }
-            }
-            Err(e) => log::warn!("[taskbar] Windows did not take the peek: {e}"),
+        set_peek(hwnd, &shown, width, height);
+        static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !SAID.swap(true, Ordering::SeqCst) {
+            log::info!(
+                "[taskbar] the peek is the page, {width}x{height} of a {}x{} capture, the first time",
+                info.width,
+                info.height
+            );
         }
-        let _ = unsafe { DeleteObject(bitmap.into()) };
+        *PEEK_READY.lock().unwrap_or_else(|e| e.into_inner()) = Some((width, height, shown));
     }
 
     /// Have Windows ask for the preview again.
@@ -719,7 +782,7 @@ mod imp {
             pressed((wparam.0 & 0xffff) as u32);
             return LRESULT(0);
         } else if msg == WM_DWMSENDICONICLIVEPREVIEWBITMAP {
-            peek();
+            peek_now();
             return LRESULT(0);
         } else if msg == WM_DWMSENDICONICTHUMBNAIL {
             let size = super::PreviewSize {

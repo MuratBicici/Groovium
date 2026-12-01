@@ -14,9 +14,11 @@ import { coverOf, forgetCover } from '@/platform/coverImage';
  * artist below. With nothing on, the same square, plain, with a note in it, so
  * the picture keeps its shape from one to the other.
  *
- * Windows keeps the last picture it was given and asks for a new one only when
- * told the old one is out of date (`taskbar_preview_changed`), so it is told on
- * every change, on screen or not; it only draws again when it shows it.
+ * Rust answers Windows at once with the last picture drawn, so nothing is
+ * waited for on the taskbar; this draws a fresh one whenever Windows asks, and
+ * hands a new one over whenever what is in it changes, at the size Windows last
+ * asked for, which replaces it where it stands. While the preview is likely on
+ * screen — asked for a moment ago — the progress line is kept moving too.
  */
 
 /** Must match `PREVIEW_EVENT` in `src-tauri/src/taskbar.rs`. */
@@ -24,6 +26,9 @@ const PREVIEW_EVENT = 'taskbar:preview';
 
 /** How often a playing song's progress is brought up to date while the preview shows. */
 const TICK_MS = 1000;
+
+/** A preview asked for this recently is taken to be on screen still. */
+const SHOWN_FOR_MS = 4000;
 
 /** Tabler's `music`, on its 24 grid: the note in the empty square. */
 const NOTE = 'M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0 M9 17v-13h10v13 M9 8h10';
@@ -227,8 +232,12 @@ async function invoke(command: string, args?: unknown, options?: { headers: Reco
 export function startTaskbarPreview(): () => void {
   if (!isTauri()) return () => {};
 
+  /** The size Windows last asked for, and when: drawn at again when something changes. */
+  let lastSize: { width: number; height: number } | null = null;
+  let lastAskAt = 0;
+
   const changed = () => {
-    void invoke('taskbar_preview_changed').catch(() => {});
+    if (lastSize) answer(lastSize.width, lastSize.height);
   };
 
   const answer = (width: number, height: number) => {
@@ -259,7 +268,13 @@ export function startTaskbarPreview(): () => void {
   let unlisten: (() => void) | null = null;
   let stopped = false;
   void import('@tauri-apps/api/event')
-    .then(({ listen }) => listen<{ width: number; height: number }>(PREVIEW_EVENT, (e) => answer(e.payload.width, e.payload.height)))
+    .then(({ listen }) =>
+      listen<{ width: number; height: number }>(PREVIEW_EVENT, (e) => {
+        lastSize = { width: e.payload.width, height: e.payload.height };
+        lastAskAt = Date.now();
+        answer(e.payload.width, e.payload.height);
+      }),
+    )
     .then((stop) => {
       if (stopped) {
         stop();
@@ -268,7 +283,7 @@ export function startTaskbarPreview(): () => void {
       unlisten = stop;
       // Windows may have asked before this was listening, and been left with
       // nothing: asked again, now that the answer will be heard.
-      changed();
+      void invoke('taskbar_preview_changed').catch(() => {});
     })
     .catch((err: unknown) => log('warn', 'taskbar', 'could not listen for the preview', err));
 
@@ -276,9 +291,10 @@ export function startTaskbarPreview(): () => void {
   const unsubscribe = usePlayerStore.subscribe((s, prev) => {
     if (s.currentTrack !== prev.currentTrack || s.playbackState !== prev.playbackState) changed();
   });
-  // And the progress, while it moves.
+  // And the progress, while it moves and the preview is likely showing.
   const ticking = setInterval(() => {
-    if (usePlayerStore.getState().playbackState === 'PLAYING') changed();
+    if (usePlayerStore.getState().playbackState !== 'PLAYING') return;
+    if (Date.now() - lastAskAt < SHOWN_FOR_MS) changed();
   }, TICK_MS);
 
   return () => {
