@@ -226,6 +226,33 @@ describe('when Spotify says slow down', () => {
     expect(secondsIn(await request('/me/tracks?x').catch((e: unknown) => e))).toBeLessThanOrEqual(2);
   });
 
+  it('sends no more than two of one family at once, and the rest in turn', async () => {
+    // Opening the app sent ten requests under `/me` in one second, and Spotify
+    // refused them all.
+    const { request } = await freshApi();
+    let inAir = 0;
+    let most = 0;
+    vi.stubGlobal('fetch', () => {
+      inAir += 1;
+      most = Math.max(most, inAir);
+      return new Promise<Response>((resolve) =>
+        setTimeout(() => {
+          inAir -= 1;
+          resolve(new Response('{"ok":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }, 100),
+      );
+    });
+
+    const asked = Array.from({ length: 8 }, (_, at) => request(`/me/top/tracks?n=${at}`));
+    // The player's family is not held up by them.
+    const play = request('/me/player/play');
+    await vi.advanceTimersByTimeAsync(1_000);
+    const answers = await Promise.all([...asked, play]);
+
+    expect(answers.every((a) => (a as { ok: boolean }).ok)).toBe(true);
+    expect(most).toBe(3);
+  });
+
   it('keeps the player out of a gate the rest of `/me` shut', async () => {
     // Asking whether songs were liked shut `/me`, and play, pause and next
     // waited behind it.

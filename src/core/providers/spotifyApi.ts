@@ -316,8 +316,51 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T | 
   return pending;
 }
 
+/**
+ * How many requests of one family are in the air at once.
+ *
+ * Opening the app asked for the front page's shelves, the liked songs, the
+ * playlists and whether the playing song was liked all in the same moment:
+ * ten requests under `/me` in one second, which Spotify answered by refusing
+ * all of them, and the app by refusing everything under `/me` for a while.
+ * Two at a time, the rest waiting their turn, is the same requests spread over
+ * a second or two. The player's family has its own two, so pressing play
+ * never waits behind a shelf.
+ */
+const IN_FLIGHT_PER_FAMILY = 2;
+
+const flights = new Map<string, { running: number; waiting: (() => void)[] }>();
+
+/** Wait for a turn in this family; the answer frees it for the next. */
+function turnIn(key: string): Promise<() => void> {
+  const flight = flights.get(key) ?? { running: 0, waiting: [] };
+  flights.set(key, flight);
+  // Handed straight to the next in line rather than given back and taken
+  // again, so a request arriving in between cannot slip in over the limit.
+  const done = () => {
+    const next = flight.waiting.shift();
+    if (next) next();
+    else flight.running -= 1;
+  };
+  if (flight.running < IN_FLIGHT_PER_FAMILY) {
+    flight.running += 1;
+    return Promise.resolve(done);
+  }
+  return new Promise((resolve) => flight.waiting.push(() => resolve(done)));
+}
+
 async function perform<T>(path: string, init?: RequestInit): Promise<T | null> {
-  // Refused here rather than on the network. Sending anyway would be asking a
+  const done = await turnIn(family(path));
+  try {
+    return await performNow<T>(path, init);
+  } finally {
+    done();
+  }
+}
+
+async function performNow<T>(path: string, init?: RequestInit): Promise<T | null> {
+  // Refused here rather than on the network. Also after a wait for a turn,
+  // since a refusal may have come in the meantime. Sending anyway would be asking a
   // question this app has already been told the answer to, and every one of
   // them counts against the window that has to empty before it can ask again.
   const gate = gateFor(path);
