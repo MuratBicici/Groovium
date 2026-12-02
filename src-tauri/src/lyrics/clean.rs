@@ -53,6 +53,15 @@ fn is_noise(part: &str, bracketed: bool) -> bool {
     all.any(|w| NOISE_WORDS.contains(&w.as_str()))
 }
 
+/// "From "Zenless Zone Zero"", "From The Lion King": where a song is from.
+fn names_its_source(part: &str) -> bool {
+    let lower = part.trim_start().to_lowercase();
+    let Some(rest) = lower.strip_prefix("from ") else {
+        return false;
+    };
+    rest.starts_with(['"', '“', '\'', '‘', '「', '『']) || rest.starts_with("the ")
+}
+
 /// Brackets whose contents describe the recording, taken out.
 fn strip_brackets(title: &str) -> String {
     let mut out = String::with_capacity(title.len());
@@ -106,10 +115,12 @@ pub fn clean_title(title: &str) -> String {
     let unbracketed = strip_brackets(without_track_number(title));
 
     // " - Remastered 2011", " - Live at …": the first dashed part that
-    // describes the recording ends the title.
+    // describes the recording ends the title. So does " - From "The Film"",
+    // Spotify's way of naming a soundtrack's source; only with a quote or
+    // "the" after it, since a song can start with "From".
     let mut kept: Vec<&str> = Vec::new();
     for (i, part) in unbracketed.split(" - ").enumerate() {
-        if i > 0 && is_noise(part, false) {
+        if i > 0 && (is_noise(part, false) || names_its_source(part)) {
             break;
         }
         kept.push(part);
@@ -235,6 +246,11 @@ mod tests {
         assert_eq!(clean_title("Song feat. Someone"), "Song");
         assert_eq!(clean_title("05. iffy iffy"), "iffy iffy");
         assert_eq!(clean_title("3 - Song"), "Song");
+        assert_eq!(clean_title("ReDreaming Angel - From \"Zenless Zone Zero\""), "ReDreaming Angel");
+        assert_eq!(clean_title("Let It Go - From “Frozen”"), "Let It Go");
+        assert_eq!(clean_title("Circle of Life - From The Lion King"), "Circle of Life");
+        // A song may begin with "From", after a dash as anywhere else.
+        assert_eq!(clean_title("Here - From Me To You"), "Here - From Me To You");
     }
 
     #[test]
