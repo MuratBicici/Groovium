@@ -705,6 +705,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         spotifyAvailable: await spotifyIsAuthenticated(),
         searchSpotify: searchTracks,
         tracksLikeArtist,
+        hasWords,
       });
 
       // The user may have moved on mid-lookup.

@@ -347,6 +347,12 @@ export interface ResolveOptions {
   searchSpotify: (query: string) => Promise<TrackMetadata[]>;
   /** Injected for the same reason: the last tier's source of similarity. */
   tracksLikeArtist: (artist: string) => Promise<TrackMetadata[]>;
+  /**
+   * Whether a song has words, from its lyrics: false only when the lyrics say
+   * it is instrumental, null when nobody knows. Injected like the rest; see
+   * `keepSung`.
+   */
+  hasWords?: (track: TrackMetadata) => Promise<boolean | null>;
 }
 
 /**
@@ -673,7 +679,7 @@ async function pickFrom(
   }
 
   const picked = findInLibrary(candidates.names, library, new Set(played), limit, run, sung);
-  if (picked.length >= limit || !spotifyAvailable) return picked;
+  if (picked.length >= limit || !spotifyAvailable) return keepSung(picked, sung, run, options.hasWords);
 
   // Top up whatever the library could not supply. This used to stop at a single
   // track, on the belief that each search came out of a hundred a day — a limit
@@ -696,7 +702,43 @@ async function pickFrom(
     ),
     purse,
   );
-  return [...picked, ...fromSpotify];
+  return keepSung([...picked, ...fromSpotify], sung, run, options.hasWords);
+}
+
+/**
+ * After a sung song, the songs without words go, unless that leaves nothing.
+ *
+ * A title says "Instrumental" only sometimes. A game's soundtrack is called
+ * "Contemplation in Snow", and after a vocal HOYO-MiX song the station played
+ * a string of those. The lyrics know better: the lookup the player makes for
+ * every song anyway answers "Instrumental" for a song without words, and the
+ * answer is kept for when the song plays. A song nobody has lyrics for stays,
+ * since not knowing is not knowing it has none.
+ *
+ * Asked about all at once. What goes can join two runs of one artist into a
+ * longer one, so the run limit is held again over what is left.
+ */
+async function keepSung(
+  tracks: TrackMetadata[],
+  sung: boolean,
+  run: ArtistRun,
+  hasWords?: (track: TrackMetadata) => Promise<boolean | null>,
+): Promise<TrackMetadata[]> {
+  if (!sung || !hasWords || tracks.length === 0) return tracks;
+  const words = await Promise.all(tracks.map((track) => hasWords(track).catch(() => null)));
+  const withWords = tracks.filter((_, at) => words[at] !== false);
+  if (withWords.length === 0) return tracks;
+  if (withWords.length < tracks.length) {
+    log('info', 'station', `left out ${tracks.length - withWords.length} without words after a sung song`);
+  }
+  const kept: TrackMetadata[] = [];
+  for (const track of withWords) {
+    const artist = artistKey(track.artist);
+    if (!mayFollow(run, artist)) continue;
+    kept.push(track);
+    run = extended(run, artist);
+  }
+  return kept;
 }
 
 /**

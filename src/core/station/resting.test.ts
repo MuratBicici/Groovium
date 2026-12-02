@@ -312,3 +312,35 @@ describe('resting after a fill that found nothing', () => {
     expect(again).toHaveBeenCalled();
   });
 });
+
+describe('after a sung song, by its lyrics', () => {
+  const song = (artist: string, title: string): TrackMetadata => ({ ...seed, id: `${artist}:${title}`, title, artist });
+
+  const fillAfterSung = (found: TrackMetadata[], words: Record<string, boolean | null>) =>
+    resolveNextTracks(
+      {
+        seeds: [song('HOYO-MiX', 'ReDreaming Angel')],
+        library: [],
+        played: [],
+        spotifyAvailable: true,
+        searchSpotify: async (query) => found.filter((t) => query.includes(t.title)),
+        tracksLikeArtist: async () => [],
+        hasWords: async (track) => words[track.title] ?? null,
+      },
+      found.length,
+    );
+
+  it('leaves out songs the lyrics call instrumental, and keeps songs nobody knows', async () => {
+    const found = [song('Yu-Peng Chen', 'Contemplation in Snow'), song('HOYO-MiX', 'Ravings'), song('Mili', 'Iron Lotus')];
+    asked.mockResolvedValueOnce(found.map((t) => ({ artist: t.artist, title: t.title, matchScore: 1 })));
+    const picked = await fillAfterSung(found, { 'Contemplation in Snow': false, Ravings: true });
+    expect(picked.map((t) => t.title).sort()).toEqual(['Iron Lotus', 'Ravings']);
+  });
+
+  it('keeps them when there is nothing else', async () => {
+    const found = [song('Yu-Peng Chen', 'Contemplation in Snow')];
+    asked.mockResolvedValueOnce(found.map((t) => ({ artist: t.artist, title: t.title, matchScore: 1 })));
+    const picked = await fillAfterSung(found, { 'Contemplation in Snow': false });
+    expect(picked.map((t) => t.title)).toEqual(['Contemplation in Snow']);
+  });
+});
