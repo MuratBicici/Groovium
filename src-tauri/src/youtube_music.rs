@@ -18,7 +18,7 @@
 //!
 //! What is sent is a song's title and artist, nothing about the listener.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -48,8 +48,12 @@ const TIMEOUT: Duration = Duration::from_secs(6);
 /// How many of the radio's songs are kept. It offers fifty.
 const RADIO_LIMIT: usize = 50;
 
-/// How much of its score the radio's last song keeps, against its first.
-const LAST_PLACE_SCORE: f64 = 0.5;
+/// How much of its score each place down the radio costs.
+const PLACE_DECAY: f64 = 0.94;
+
+/// How much of its score a radio song keeps when it is by nobody known to be
+/// near the playing artist; see `suggestions_from`.
+const STRANGER_SHARE: f64 = 0.06;
 
 fn client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
@@ -211,27 +215,64 @@ pub(crate) fn same_song(want_artist: &str, want_title: &str, got_title: &str, go
     wanted.iter().any(|w| !w.is_empty() && got.contains(w))
 }
 
-/// The radio as suggestions: the song itself left out, each song once, the
-/// first the closest.
-fn suggestions_from(seed: &Song, radio: Vec<Song>) -> Vec<SimilarTrack> {
+/// The radio as suggestions: the song itself left out, each song once,
+/// scored by place and by kin.
+///
+/// The radio mixes two kinds of song. Most sound like the one playing; some
+/// are only popular that week — after a vocal HOYO-MiX song, NewJeans and a
+/// Brazilian phonk track, both near the top. A song by the playing artist or
+/// one of their known neighbours (`kin`, by `name_key`) keeps its score; any
+/// other keeps `STRANGER_SHARE` of it. Measured on two radios, that took the
+/// chance of the next song being by kin from about a third to about two thirds,
+/// and a Turkish rock radio's likeliest eight songs were still eight artists.
+///
+/// Each place down the radio also costs `PLACE_DECAY`: the radio's own order
+/// carries what it thinks is closest.
+fn suggestions_from(seed: &Song, radio: Vec<Song>, kin: &HashSet<String>) -> Vec<SimilarTrack> {
     let seed_title = name_key(&clean_title(&seed.title));
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     let songs: Vec<Song> = radio
         .into_iter()
         .filter(|s| s.video_id != seed.video_id && name_key(&clean_title(&s.title)) != seed_title)
         .filter(|s| seen.insert(format!("{}\u{1f}{}", name_key(&s.artists), name_key(&s.title))))
         .take(RADIO_LIMIT)
         .collect();
-    let last = songs.len().saturating_sub(1).max(1) as f64;
     songs
         .into_iter()
         .enumerate()
-        .map(|(place, s)| SimilarTrack {
-            artist: artists_of(&s.artists).into_iter().next().unwrap_or(s.artists),
-            title: s.title,
-            match_score: 1.0 - (1.0 - LAST_PLACE_SCORE) * place as f64 / last,
+        .map(|(place, s)| {
+            let artists = artists_of(&s.artists);
+            let akin = artists.iter().any(|a| kin.contains(&name_key(a)));
+            SimilarTrack {
+                artist: artists.into_iter().next().unwrap_or(s.artists),
+                title: s.title,
+                match_score: PLACE_DECAY.powi(place as i32) * if akin { 1.0 } else { STRANGER_SHARE },
+            }
         })
         .collect()
+}
+
+/// The playing song's artists and the artists known to be near them.
+async fn kin_of(seed: &Song, asked_artist: &str) -> HashSet<String> {
+    let mut artists = artists_of(&seed.artists);
+    artists.extend(artists_of(asked_artist));
+    let mut kin: HashSet<String> = artists.iter().map(|a| name_key(a)).filter(|k| !k.is_empty()).collect();
+    // The first two credited, at the same time: a collaboration's second name
+    // is often the one with the neighbours.
+    let running: Vec<_> = artists
+        .iter()
+        .take(2)
+        .map(|a| {
+            let a = a.clone();
+            tauri::async_runtime::spawn(async move { crate::deezer::neighbour_names(&a).await })
+        })
+        .collect();
+    for handle in running {
+        if let Ok(names) = handle.await {
+            kin.extend(names.iter().map(|n| name_key(n)));
+        }
+    }
+    kin
 }
 
 /// Answers already had this run, by artist and title.
@@ -271,7 +312,8 @@ pub async fn similar_tracks(artist: &str, title: &str) -> Result<Vec<SimilarTrac
         json!({ "videoId": seed.video_id, "playlistId": format!("RDAMVM{}", seed.video_id), "isAudioOnly": true }),
     )
     .await?;
-    let suggestions = suggestions_from(&seed, radio_songs(&radio));
+    let kin = kin_of(&seed, artist).await;
+    let suggestions = suggestions_from(&seed, radio_songs(&radio), &kin);
     if suggestions.is_empty() {
         log::warn!("[youtube music] the radio had no songs this app could read");
     } else {
@@ -345,7 +387,8 @@ mod tests {
     #[test]
     fn turns_a_radio_into_suggestions_without_the_song_itself() {
         let seed = Song { video_id: "seed01".into(), title: "ReDreaming Angel".into(), artists: "Sān-Z & HOYO-MiX".into() };
-        let suggestions = suggestions_from(&seed, radio_songs(&radio_answer()));
+        let kin: HashSet<String> = ["sānz", "hoyomix"].iter().map(|k| name_key(k)).collect();
+        let suggestions = suggestions_from(&seed, radio_songs(&radio_answer()), &kin);
         let names: Vec<_> = suggestions.iter().map(|s| (s.artist.as_str(), s.title.as_str())).collect();
         assert_eq!(
             names,
@@ -353,7 +396,11 @@ mod tests {
             "the song itself and the repeat left out, the first artist named"
         );
         assert_eq!(suggestions[0].match_score, 1.0);
-        assert_eq!(suggestions[2].match_score, LAST_PLACE_SCORE);
+        assert_eq!(suggestions[1].match_score, PLACE_DECAY, "kin, one place down");
+        assert!(
+            suggestions[2].match_score < 0.1,
+            "a stranger to the playing artist keeps a small share, whatever its place"
+        );
     }
 
     #[test]

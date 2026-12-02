@@ -146,6 +146,44 @@ async fn related_to(artist: u64) -> Result<Vec<Artist>, String> {
     get(&format!("artist/{artist}/related"), &[("limit", &limit)]).await
 }
 
+/// How many of an artist's neighbours count as their kin; see `neighbour_names`.
+const KIN_LIMIT: usize = 20;
+
+/// The names of the artists Deezer puts beside this one, or none.
+///
+/// For YouTube Music's radio, which mixes songs that sound like the one
+/// playing with whatever is popular that week; whether a radio song is by an
+/// artist known to be near the playing one is what tells the two apart. Never
+/// a failure: an artist Deezer does not know, or a Deezer that does not
+/// answer, only means the radio is taken as it comes. Kept for the run.
+pub(crate) async fn neighbour_names(name: &str) -> Vec<String> {
+    static KEPT: OnceLock<Mutex<HashMap<String, Vec<String>>>> = OnceLock::new();
+    let kept = KEPT.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = name_key(name);
+    if let Some(names) = kept.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return names.clone();
+    }
+    let names = match artist_id(name).await {
+        Ok(Some(id)) => {
+            let limit = KIN_LIMIT.to_string();
+            match get::<Artist>(&format!("artist/{id}/related"), &[("limit", &limit)]).await {
+                Ok(related) => related.into_iter().map(|a| a.name).collect(),
+                Err(e) => {
+                    log::info!("[deezer] no neighbours for the radio — {e}");
+                    return Vec::new();
+                }
+            }
+        }
+        Ok(None) => Vec::new(),
+        Err(e) => {
+            log::info!("[deezer] no neighbours for the radio — {e}");
+            return Vec::new();
+        }
+    };
+    kept.lock().unwrap_or_else(|e| e.into_inner()).insert(key, names.clone());
+    names
+}
+
 /// How many of the other artists in a radio stand in for an artist with no
 /// similar artists of their own.
 const STAND_INS: usize = 2;
