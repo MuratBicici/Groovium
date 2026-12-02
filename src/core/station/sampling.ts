@@ -4,7 +4,7 @@
  * The station's two resolution paths each used to decide for themselves.
  * `findInLibrary` drew at random; `resolveViaSpotify` sorted by similarity and
  * walked straight down the list. The second is the one that was heard: for a
- * listener whose library does not overlap what Last.fm suggests, every track
+ * listener whose library does not overlap what ListenBrainz suggests, every track
  * resolves through Spotify, so the same song always led to the same five songs
  * in the same order — for the life of the app, not just the session. The
  * reported symptom was "X is always followed by Y".
@@ -18,7 +18,7 @@
  * How hard similarity pulls.
  *
  * Applied as `score ** BIAS`. One would mean the raw score, which sounds right
- * and plays wrong: Last.fm hands back a top result scoring 1.0 against a tail
+ * and plays wrong: ListenBrainz hands back a top result scoring 1.0 against a tail
  * scoring 0.3 to 0.6, so even a properly weighted draw landed on the same track
  * most times and the shuffle was invisible. The square root closes that gap —
  * 1.0 against 0.55 to 0.77 — enough that the fourth-best genuinely turns up
@@ -32,7 +32,7 @@ export const SIMILARITY_BIAS = 0.5;
 /**
  * The least weight any entry gets.
  *
- * Last.fm reports plenty of candidates at exactly zero, and a weight of zero is
+ * A source can report candidates at exactly zero — Last.fm reported plenty —, and a weight of zero is
  * not "unlikely", it is "never" — those entries would sit at the bottom of
  * every shuffle forever. A floor keeps them rare instead of excluded.
  */
@@ -85,7 +85,7 @@ export function drawWeighted<T>(entries: T[], weightOf: (entry: T) => number): T
  * Halving per track: the song that just finished is asked about roughly half
  * the time, the one before it a quarter, and so on. Heavy enough that a run
  * still sounds like it is following the music being played, loose enough that
- * a track Last.fm has never heard of does not decide the run's future by
+ * a track ListenBrainz has never heard of does not decide the run's future by
  * itself.
  */
 export const RECENCY_DECAY = 0.5;

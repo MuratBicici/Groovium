@@ -7,7 +7,7 @@ import type { TrackMetadata } from '@/core/types';
  * Every other test here asks whether one rule behaves. This one asks the
  * question a listener asks: switch it on, walk away, and does it still be
  * playing an hour later. It drives the real `resolveNextTracks` against a
- * fabricated Last.fm and Spotify, and keeps the store's own memory rules in
+ * fabricated ListenBrainz and Spotify, and keeps the store's own memory rules in
  * step — the sixty-track history, the three-artist hold-back, the four seeds,
  * the queue of five — because those are half of what decides the answer.
  *
@@ -15,16 +15,16 @@ import type { TrackMetadata } from '@/core/types';
  * returns false and playback goes idle with a record still on the deck.
  */
 
-vi.mock('./lastfm', () => ({
+vi.mock('./listenbrainz', () => ({
   similarTracks: vi.fn(),
   artistCandidates: vi.fn(),
-  hasApiKey: vi.fn(),
-  setApiKey: vi.fn(),
-  clearApiKey: vi.fn(),
-  openAccountPage: vi.fn(),
+  hasToken: vi.fn(),
+  setToken: vi.fn(),
+  clearToken: vi.fn(),
+  openTokenPage: vi.fn(),
 }));
 
-import { artistCandidates, similarTracks, type SimilarTrack } from './lastfm';
+import { artistCandidates, similarTracks, type SimilarTrack } from './listenbrainz';
 import { artistKey, resolveNextTracks, trackKey } from './index';
 
 /** The store's own limits, mirrored so the simulation drifts with them. */
@@ -37,7 +37,7 @@ interface World {
   /** Artists in the fabricated catalogue, each with this many tracks. */
   artists: number;
   tracksPerArtist: number;
-  /** Chance Last.fm has anything to say about a given track. */
+  /** Chance ListenBrainz has anything to say about a given track. */
   knownFraction: number;
   /** Chance Spotify's search returns the exact song it was asked for. */
   spotifyHitRate: number;
@@ -178,7 +178,7 @@ describe('how far infinite play gets before it stops', () => {
   /** Roughly four hours of music, which is longer than anyone leaves it on. */
   const LONG_RUN = 80;
 
-  it('runs out the clock on a catalogue Last.fm mostly knows', async () => {
+  it('runs out the clock on a catalogue ListenBrainz mostly knows', async () => {
     const reached = await runFor(
       {
         artists: 40,
@@ -192,7 +192,7 @@ describe('how far infinite play gets before it stops', () => {
     expect(reached).toBe(LONG_RUN);
   });
 
-  it('runs out the clock when Last.fm knows barely half of it', async () => {
+  it('runs out the clock when ListenBrainz knows barely half of it', async () => {
     // The dead-end case, sustained rather than hit once.
     const reached = await runFor(
       {

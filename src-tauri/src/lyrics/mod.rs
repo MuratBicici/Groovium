@@ -28,7 +28,7 @@
 //! security policy does not have to name these hosts.
 
 pub mod chosen;
-mod clean;
+pub(crate) mod clean;
 mod lrc;
 mod lrclib;
 pub mod manual;

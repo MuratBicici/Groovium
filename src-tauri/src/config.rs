@@ -7,9 +7,9 @@
 //! writes back, so the clobbering cannot happen by construction.
 //!
 //! Nothing here is a credential in the sense the keyring holds one. Spotify's
-//! Client ID is public under PKCE and a Last.fm API key authorises quota rather
-//! than an account. They live here because each installation registers its own,
-//! and because the repository must never contain either.
+//! Client ID is public under PKCE. It lives here because each installation
+//! registers its own, and because the repository must never contain one. The
+//! ListenBrainz token, which can act as its owner, is in the keyring instead.
 
 use std::fs;
 use std::path::PathBuf;
@@ -24,8 +24,6 @@ const CONFIG_FILE: &str = "config.json";
 pub struct AppConfig {
     #[serde(default)]
     pub spotify_client_id: Option<String>,
-    #[serde(default)]
-    pub lastfm_api_key: Option<String>,
     /// The scopes Spotify last reported granting, space separated.
     ///
     /// Not a credential — it is a list of permissions, readable by anyone who
@@ -453,14 +451,31 @@ mod tests {
     fn one_providers_field_does_not_erase_anothers() {
         // The reason this module exists. Two modules each serializing their own
         // struct into the same file would drop the other's field on every save.
-        let stored = r#"{"spotifyClientId":"abc","lastfmApiKey":"xyz"}"#;
+        let stored = r#"{"spotifyClientId":"abc","spotifyScopes":"xyz"}"#;
         let mut config: AppConfig = serde_json::from_str(stored).expect("parses");
 
-        config.lastfm_api_key = Some("new-key".into());
+        config.spotify_scopes = Some("streaming".into());
 
         let written = serde_json::to_string(&config).expect("serializes");
-        assert!(written.contains(r#""spotifyClientId":"abc""#), "Spotify's field survived");
-        assert!(written.contains(r#""lastfmApiKey":"new-key""#));
+        assert!(
+            written.contains(r#""spotifyClientId":"abc""#),
+            "the other field survived"
+        );
+        assert!(written.contains(r#""spotifyScopes":"streaming""#));
+    }
+
+    #[test]
+    fn a_config_from_the_last_fm_days_still_opens() {
+        // The Last.fm key was kept here until Last.fm began asking for Pro.
+        // A file with it in must still parse — `read` discards the whole config
+        // on any error, which would take the Spotify Client ID with it — and
+        // the key is left behind the next time the file is written.
+        let stored =
+            r#"{"spotifyClientId":"abc","lastfmApiKey":"0123456789abcdef0123456789abcdef"}"#;
+        let config: AppConfig = serde_json::from_str(stored).expect("parses");
+        assert_eq!(config.spotify_client_id.as_deref(), Some("abc"));
+        let written = serde_json::to_string(&config).expect("serializes");
+        assert!(!written.contains("lastfmApiKey"));
     }
 
     #[test]
@@ -494,7 +509,7 @@ mod tests {
     fn a_missing_field_reads_as_none() {
         let config: AppConfig = serde_json::from_str("{}").expect("empty object parses");
         assert!(config.spotify_client_id.is_none());
-        assert!(config.lastfm_api_key.is_none());
+        assert!(config.spotify_scopes.is_none());
     }
 
     #[test]
@@ -502,7 +517,7 @@ mod tests {
         // The same hazard as above, one level down: settings arrive from the
         // webview as a whole object, and writing them through `update` must
         // leave everything a provider put in this file alone.
-        let stored = r#"{"spotifyClientId":"abc","lastfmApiKey":"xyz"}"#;
+        let stored = r#"{"spotifyClientId":"abc","spotifyScopes":"xyz"}"#;
         let mut config: AppConfig = serde_json::from_str(stored).expect("parses");
 
         config.settings = Settings {
@@ -560,7 +575,7 @@ mod tests {
 
         let written = serde_json::to_string(&config).expect("serializes");
         assert!(written.contains(r#""spotifyClientId":"abc""#));
-        assert!(written.contains(r#""lastfmApiKey":"xyz""#));
+        assert!(written.contains(r#""spotifyScopes":"xyz""#));
         assert!(written.contains(r#""theme":"prussian-blue""#));
         assert!(written.contains(r#""reduceMotion":true"#));
         assert!(written.contains(r#""compact":true"#));
@@ -732,7 +747,6 @@ mod tests {
         // panels and the README call them.
         let json = serde_json::to_string(&AppConfig {
             spotify_client_id: Some("a".into()),
-            lastfm_api_key: Some("b".into()),
             spotify_scopes: Some("streaming".into()),
             settings: Settings {
                 reduce_motion: true,
@@ -742,7 +756,6 @@ mod tests {
         })
         .unwrap();
         assert!(json.contains("spotifyClientId"));
-        assert!(json.contains("lastfmApiKey"));
         assert!(json.contains("spotifyScopes"));
         assert!(json.contains("reduceMotion"));
         assert!(json.contains("alwaysOnTop"));

@@ -10,7 +10,7 @@ import type { LyricsPlace } from '@/core/lyrics/layout';
  * Preferences that survive a restart.
  *
  * Written by Rust into the same `config.json` that holds the Spotify Client ID
- * and the Last.fm key, through the same read-mutate-write path — which is why
+ * (and once the Last.fm key), through the same read-mutate-write path — which is why
  * saving a theme cannot drop a provider's key. Kept separate from
  * `src/core/session`, which is playback state: what the record deck was doing,
  * as opposed to how someone wants the app to look.

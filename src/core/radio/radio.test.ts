@@ -77,7 +77,7 @@ describe('the next songs of a station', () => {
     expect(found.every((track) => track.source === 'spotify')).toBe(true);
   });
 
-  it('asks Last.fm for the station\'s own word', async () => {
+  it('asks ListenBrainz for the station\'s own word', async () => {
     const asked: string[] = [];
     await nextOnRadio(radio, [], [], sources({ tagTracks: async (tag) => (asked.push(tag), page) }));
     expect(asked[0]).toBe(radio.tag);

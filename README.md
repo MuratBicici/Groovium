@@ -38,11 +38,11 @@
 
 ## The last track doesn't have to be the last.
 
-Turn on **Infinite play** and let something similar follow your collection. Suggestions use Last.fm, look in your own library first, and can reach into Spotify when connected.
+Turn on **Infinite play** and let something similar follow your collection. Suggestions use ListenBrainz, look in your own library first, and can reach into Spotify when connected.
 
 A familiar sound. Somewhere new to go.
 
-Requires a free Last.fm API key. [Set up Infinite play](#infinite-play).
+Requires a free ListenBrainz user token. [Set up Infinite play](#infinite-play).
 
 ## Make room for your music.
 
@@ -91,7 +91,7 @@ Save tracks to a Groovium playlist to keep them across restarts. Search results 
 <a id="infinite-play"></a>
 ### Set up Infinite play
 
-Press **∞** beside repeat and enter a [Last.fm API key](https://www.last.fm/api/account/create). In the key application form, supply an application name and description; homepage and callback URL can be left blank. Groovium does not link a Last.fm account or scrobble your listening.
+Press **∞** beside repeat and enter your [ListenBrainz user token](https://listenbrainz.org/settings/). Sign in to ListenBrainz with a free MusicBrainz account; the token is at the top of the settings page. Groovium only uses it to ask which songs are similar and never submits your listening.
 
 The switch controls automatic continuation after your collection ends. **Next** can request a suggestion at the end of the collection even when the switch is off. Repeat-all keeps the collection looping, so Infinite play does not take over. If no playable suggestion is available, playback can stop.
 
@@ -160,7 +160,7 @@ Implement `AudioProvider`, using `BaseProvider` for event handling, and register
 
 For UI work, use the narrow hooks in [`selectors.ts`](src/core/store/selectors.ts) and actions on `usePlayerStore`. Preserve the progress bar's drag guard, opt buttons out of window drag regions, and keep the volume knob's angle clamping and live store reads.
 
-Infinite play combines Last.fm similarity, artist lookups and a Spotify genre fallback. It prioritises local matches and bounds Spotify searches. Recent listening informs selection; repetition avoidance can relax when the available catalogue is small. See [`station/`](src/core/station) for the selection logic.
+Infinite play combines ListenBrainz similarity (its own listening data and the MLHD dataset), similar artists from Deezer and a Spotify genre fallback. It prioritises local matches and bounds Spotify searches. Recent listening informs selection; repetition avoidance can relax when the available catalogue is small. See [`station/`](src/core/station) for the selection logic.
 
 </details>
 
@@ -168,7 +168,8 @@ Infinite play combines Last.fm similarity, artist lookups and a Spotify genre fa
 <summary><strong>Storage and security</strong></summary>
 
 - Spotify refresh tokens stay in Windows Credential Manager. Rust refreshes them and supplies short-lived access tokens to the webview.
-- The Spotify Client ID and Last.fm API key live in the app's `config.json`. `GROOVIUM_SPOTIFY_CLIENT_ID` can also supply the Client ID.
+- The Spotify Client ID lives in the app's `config.json`. `GROOVIUM_SPOTIFY_CLIENT_ID` can also supply it.
+- The ListenBrainz token stays in Windows Credential Manager. `GROOVIUM_LISTENBRAINZ_TOKEN` can also supply it.
 - File selection, library copies and playlist writes are handled by Rust. Asset access is scoped to the managed library directory; keep the static asset scope empty.
 - Credential-store commands must remain internal to Rust. Do not expose arbitrary secret or file access to the webview.
 - Settings and the library index live under `%APPDATA%\com.groovium.desktop`; logs and the Spotify cache use `%LOCALAPPDATA%\com.groovium.desktop`.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { artistKey, matchKey, normalize, trackKey } from './index';
 
 /**
- * Name matching is what decides whether a Last.fm suggestion is a song you
+ * Name matching is what decides whether a ListenBrainz suggestion is a song you
  * already own. Get it wrong in one direction and unrelated songs match; wrong
  * in the other and nothing in the library ever does, so every candidate burns a
  * Spotify search and the station feels empty.

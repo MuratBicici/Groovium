@@ -8,20 +8,20 @@ import type { TrackMetadata } from '@/core/types';
  * The reported fault was that infinite play stopped dead on certain songs.
  * There were two reasons and this covers both: only one track was ever asked
  * about, and only one source was ever asked. The lookups are mocked because the
- * real ones need Tauri, a Last.fm key and a Premium account — none of which
+ * real ones need Tauri, a ListenBrainz token and a Premium account — none of which
  * should stand between a rule and a test of it.
  */
 
-vi.mock('./lastfm', () => ({
+vi.mock('./listenbrainz', () => ({
   similarTracks: vi.fn(),
   artistCandidates: vi.fn(),
-  hasApiKey: vi.fn(),
-  setApiKey: vi.fn(),
-  clearApiKey: vi.fn(),
-  openAccountPage: vi.fn(),
+  hasToken: vi.fn(),
+  setToken: vi.fn(),
+  clearToken: vi.fn(),
+  openTokenPage: vi.fn(),
 }));
 
-import { artistCandidates, similarTracks, type SimilarTrack } from './lastfm';
+import { artistCandidates, similarTracks, type SimilarTrack } from './listenbrainz';
 import { forgetStationRest, resolveNextTracks } from './index';
 
 const askedAboutTrack = vi.mocked(similarTracks);
@@ -121,7 +121,7 @@ describe('when a track is a dead end', () => {
     expect(picked.map((t) => t.title)).toEqual(['Hallogallo']);
   });
 
-  it('asks Last.fm about the artist when it has nothing on the song', async () => {
+  it('asks ListenBrainz about the artist when it has nothing on the song', async () => {
     askedAboutArtist.mockResolvedValue([candidate('Cluster', 'Sowiesoso')]);
 
     const picked = await resolve();
@@ -130,7 +130,7 @@ describe('when a track is a dead end', () => {
     expect(askedAboutArtist).toHaveBeenCalled();
   });
 
-  it('asks Spotify about the genre when Last.fm has nothing at all', async () => {
+  it('asks Spotify about the genre when ListenBrainz has nothing at all', async () => {
     const fromGenre = { ...playing('Harmonia', 'Dino'), source: 'spotify' as const };
     tracksLikeArtist.mockResolvedValue([fromGenre]);
 
@@ -169,9 +169,9 @@ describe('what one fill is allowed to spend', () => {
 
 describe('when a source fails rather than coming up empty', () => {
   it('falls through to the next one instead of losing the answer', async () => {
-    // A Last.fm outage should not cost a suggestion Spotify could have given.
-    askedAboutTrack.mockRejectedValue(new Error('Last.fm is unreachable'));
-    askedAboutArtist.mockRejectedValue(new Error('Last.fm is unreachable'));
+    // A ListenBrainz outage should not cost a suggestion Spotify could have given.
+    askedAboutTrack.mockRejectedValue(new Error('ListenBrainz is unreachable'));
+    askedAboutArtist.mockRejectedValue(new Error('ListenBrainz is unreachable'));
     const fromGenre = { ...playing('Harmonia', 'Dino'), source: 'spotify' as const };
     tracksLikeArtist.mockResolvedValue([fromGenre]);
 
@@ -179,8 +179,8 @@ describe('when a source fails rather than coming up empty', () => {
 
     expect(picked.map((t) => t.title)).toEqual(['Dino']);
   });
-});
-
+});
+
 describe('what one fill is allowed to spend', () => {
   it('shares one budget across every seed rather than handing each a fresh one', async () => {
     // The fault: the budget was checked inside the candidate loop, and that
@@ -214,7 +214,7 @@ describe('a station that keeps finding nothing', () => {
   /**
    * The budget bounds one fill. Nothing bounded the next one.
    *
-   * A library Last.fm does not know is not a rare case, and every song was a
+   * A library ListenBrainz does not know is not a rare case, and every song was a
    * fresh seed, a fresh twelve searches and the same nothing — about two
    * hundred and forty searches an hour, spent entirely on establishing that
    * there was still nothing. Which is the shape of how this app walked into a

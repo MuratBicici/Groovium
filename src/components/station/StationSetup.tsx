@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSheet } from '@/core/utils/useSheet';
-import { openAccountPage, setApiKey } from '@/core/station';
+import { openTokenPage, setToken } from '@/core/station';
 import { useT } from '@/core/i18n';
 
 interface StationSetupProps {
@@ -19,9 +19,10 @@ interface StationSetupProps {
  * the row waiting to be discovered.
  *
  * It is far lighter than the Spotify setup: no redirect URI, no app to
- * register, no account to link. Last.fm hands out an API key immediately, and
- * it authorises quota rather than an account, which is why it lives in
- * `config.json` next to the Spotify Client ID rather than in the keyring.
+ * register. A ListenBrainz user token is on the settings page the moment
+ * someone has signed in. It can act as their account, so Rust keeps it in the
+ * OS credential store rather than `config.json`, and checks it with
+ * ListenBrainz before keeping it.
  */
 export function StationSetup({ open, onClose, onConfigured }: StationSetupProps) {
   const t = useT();
@@ -51,7 +52,7 @@ export function StationSetup({ open, onClose, onConfigured }: StationSetupProps)
     setSaving(true);
     setError(null);
     try {
-      await setApiKey(key.trim());
+      await setToken(key.trim());
       onConfigured();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -92,25 +93,14 @@ export function StationSetup({ open, onClose, onConfigured }: StationSetupProps)
             you have to scroll. */}
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 pt-1.5 pb-3 text-body text-cream-200">
           <Step number={1} title={t('station.step1')}>
-            <p className="text-cream-400">{t('station.formIntro')}</p>
-            {/* The field names stay in English in every language: they are
-                what Last.fm's own form says, and a translated label would
-                send someone looking for a field that is not there. */}
-            <dl className="mt-1 space-y-0.5 text-meta">
-              <Field name={t('station.fieldName')}>{t('station.fieldNameValue')}</Field>
-              <Field name={t('station.fieldDescription')}>
-                {t('station.fieldDescriptionValue')}
-              </Field>
-              <Field name={t('station.fieldHomepage')}>{t('station.fieldBlank')}</Field>
-              <Field name={t('station.fieldCallback')}>{t('station.fieldBlank')}</Field>
-            </dl>
-            <p className="mt-1 text-cream-400">{t('station.callbackNote')}</p>
+            <p className="text-cream-400">{t('station.tokenHow')}</p>
+            <p className="mt-1 text-cream-400">{t('station.tokenUse')}</p>
             <button
               type="button"
-              onClick={() => void openAccountPage()}
+              onClick={() => void openTokenPage()}
               className="mt-1 rounded-full bg-shell-700 px-2.5 py-1 text-meta tracking-wide text-cream-200 uppercase transition-colors hover:bg-shell-600 hover:text-cream-50"
             >
-              {t('station.openLastfm')}
+              {t('station.openListenbrainz')}
             </button>
           </Step>
 
@@ -151,22 +141,6 @@ export function StationSetup({ open, onClose, onConfigured }: StationSetupProps)
           </p>
         </div>
       </div>
-    </div>
-  );
-}
-
-/**
- * One field of Last.fm's form.
- *
- * Spelled out because the form asks for more than this app needs, and a blank
- * that is meant to stay blank looks like a mistake — the callback URL in
- * particular invites inventing an address, which then quietly does nothing.
- */
-function Field({ name, children }: { name: string; children: React.ReactNode }) {
-  return (
-    <div className="flex gap-1.5">
-      <dt className="shrink-0 text-cream-200">{name}</dt>
-      <dd className="min-w-0 flex-1 text-cream-400">{children}</dd>
     </div>
   );
 }

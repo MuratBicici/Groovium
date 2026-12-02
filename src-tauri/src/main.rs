@@ -5,10 +5,11 @@
 mod audio;
 mod clipboard;
 mod config;
+mod deezer;
 mod equaliser;
 mod keyring;
-mod lastfm;
 mod library;
+mod listenbrainz;
 mod logging;
 mod lyrics;
 mod media;
@@ -180,14 +181,14 @@ fn main() {
             spotify::cache::spotify_cache_write,
             spotify::cache::spotify_cache_clear,
             spotify::cover::spotify_pick_cover_image,
-            lastfm::lastfm_has_api_key,
-            lastfm::lastfm_set_api_key,
-            lastfm::lastfm_clear_api_key,
-            lastfm::lastfm_open_account,
-            lastfm::lastfm_similar_tracks,
-            lastfm::lastfm_artist_candidates,
-            lastfm::lastfm_artist_tags,
-            lastfm::lastfm_tag_tracks,
+            listenbrainz::listenbrainz_has_token,
+            listenbrainz::listenbrainz_set_token,
+            listenbrainz::listenbrainz_clear_token,
+            listenbrainz::listenbrainz_open_account,
+            listenbrainz::listenbrainz_similar_tracks,
+            listenbrainz::listenbrainz_artist_candidates,
+            listenbrainz::listenbrainz_artist_tags,
+            listenbrainz::listenbrainz_tag_tracks,
             lyrics::get_lyrics,
             lyrics::manual::search_lyrics,
             lyrics::manual::lyrics_candidate,

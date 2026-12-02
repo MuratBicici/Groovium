@@ -6,7 +6,7 @@ import { paintedScene, type Palette } from '@/core/library/paintedCover';
  * Radios by Groovium: a fixed set of stations, each one kind of music, that
  * never run out.
  *
- * A station is a word on Last.fm. Its songs are the ones most listened to under
+ * A station is a word on ListenBrainz. Its songs are the ones most listened to under
  * that word, a page of them picked by chance, put in a new order and found on
  * Spotify a few at a time. The same list for everyone, on purpose: a radio is
  * for hearing something other than what you already play.
@@ -16,7 +16,7 @@ export interface Radio {
   id: string;
   /** What it is called on its card. Names of genres, the same in every language. */
   name: string;
-  /** The word its songs are filed under on Last.fm. */
+  /** The word its songs are filed under on ListenBrainz. */
   tag: string;
   /**
    * Songs without words only: something to work to. Known by its lyrics — a song
@@ -26,9 +26,9 @@ export interface Radio {
   wordless?: true;
   /**
    * An artist the station is built around instead of its word: its songs are
-   * those of the artists Last.fm's listeners play alongside this one, and
+   * those of the artists listeners play alongside this one, and
    * alongside those in turn. For a sound that has no word of its own — "lofi"
-   * on Last.fm is everything from bedroom rock to black metal, while the
+   * on ListenBrainz is everything from bedroom rock to black metal, while the
    * artists around one beat-maker are all beat-makers.
    */
   like?: string;
@@ -157,7 +157,7 @@ export function forgetRadioPages(): void {
  * A station with a word reads two of its pages, picked by chance. A station
  * built around an artist reads the songs around that artist or one of its
  * neighbours — one step out and no further, so it stays the sound it started
- * as — and falls back on its word only if Last.fm knows nothing around it.
+ * as — and falls back on its word only if ListenBrainz knows nothing around it.
  */
 function listings(radio: Radio, sources: RadioSources, random: () => number): (() => Promise<SimilarTrack[]>)[] {
   const page = (number: number) => async () => {
@@ -208,7 +208,7 @@ function listings(radio: Radio, sources: RadioSources, random: () => number): ((
  *
  * Tries a second page when the first has nothing left to give, and stops at the
  * budget of searches: a fill that finds one song is still a fill. Throws only
- * when Last.fm itself cannot be asked; a search Spotify refuses ends the fill
+ * when ListenBrainz itself cannot be asked; a search Spotify refuses ends the fill
  * with what it has.
  */
 export async function nextOnRadio(

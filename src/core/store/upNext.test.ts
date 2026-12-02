@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/core/station', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/core/station')>()),
-  hasApiKey: vi.fn(async () => true),
+  hasToken: vi.fn(async () => true),
   resolveNextTracks: vi.fn(async () => []),
 }));
 

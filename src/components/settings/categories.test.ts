@@ -47,8 +47,8 @@ describe('the line under each page of Settings', () => {
   });
 
   it('says which services are set up', () => {
-    expect(summarise('connections', FACTS, tr)).toBe('Spotify kurulu · Last.fm kurulu değil');
-    expect(summarise('connections', FACTS, en)).toBe('Spotify set up · Last.fm not set up');
+    expect(summarise('connections', FACTS, tr)).toBe('Spotify kurulu · ListenBrainz kurulu değil');
+    expect(summarise('connections', FACTS, en)).toBe('Spotify set up · ListenBrainz not set up');
   });
 
   it('gives the version, and a newer one when there is one', () => {

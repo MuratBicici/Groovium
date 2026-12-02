@@ -1,23 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TrackMetadata } from '@/core/types';
 
-vi.mock('./lastfm', () => ({
+vi.mock('./listenbrainz', () => ({
   similarTracks: vi.fn(),
   artistCandidates: vi.fn(),
-  hasApiKey: vi.fn(),
-  setApiKey: vi.fn(),
-  clearApiKey: vi.fn(),
-  openAccountPage: vi.fn(),
+  hasToken: vi.fn(),
+  setToken: vi.fn(),
+  clearToken: vi.fn(),
+  openTokenPage: vi.fn(),
 }));
 
-import { artistCandidates, similarTracks } from './lastfm';
+import { artistCandidates, similarTracks } from './listenbrainz';
 import { SPOTIFY_SEARCH_BUDGET, forgetStationRest, resolveNextTracks } from './index';
 import { SpotifyError } from '@/core/providers/spotifyApi';
 
 /**
  * When the station is allowed to stop asking, and when it is not.
  *
- * The rest exists for a pool with nothing in it: a library Last.fm does not
+ * The rest exists for a pool with nothing in it: a library ListenBrainz does not
  * know, a taste Spotify's search cannot match. Asking the same nothing twelve
  * times per song is two hundred and forty requests an hour to be told the same
  * thing, so a fill that spends its searches and comes back empty buys a quiet
@@ -61,7 +61,7 @@ beforeEach(() => {
   forgetStationRest();
   asked.mockReset();
   askedArtist.mockReset();
-  // Last.fm names something Spotify then has to resolve, which is what puts
+  // ListenBrainz names something Spotify then has to resolve, which is what puts
   // the fill on the path that spends searches.
   asked.mockResolvedValue([{ artist: 'Someone', title: 'Something', matchScore: 1 }]);
   askedArtist.mockResolvedValue([]);
@@ -96,7 +96,7 @@ describe('a search that is refused part way through', () => {
   it('is still bounded by the purse when every search is refused', async () => {
     // A refusal usually costs no request — the transport's gate refuses before
     // the network — so it is tempting to hand the budget back. That is how a
-    // shut gate turns one fill into a walk through every candidate Last.fm
+    // shut gate turns one fill into a walk through every candidate ListenBrainz
     // named. The purse is what bounds it, and a refused search spends from it.
     asked.mockResolvedValue(
       Array.from({ length: 30 }, (_, at) => ({
@@ -207,10 +207,10 @@ describe('resting after a fill that found nothing', () => {
     expect(answers).toHaveBeenCalled();
   });
 
-  it('does not rest when it was Last.fm that refused', async () => {
+  it('does not rest when it was ListenBrainz that refused', async () => {
     // The same reasoning one tier up. A lookup that never produced a name to
     // search for has established nothing about Spotify either.
-    asked.mockRejectedValue(new Error('Last.fm returned 429'));
+    asked.mockRejectedValue(new Error('ListenBrainz returned 429'));
     const searchSpotify = vi.fn(async () => []);
     expect(await fill(searchSpotify)).toEqual([]);
 
@@ -220,6 +220,83 @@ describe('resting after a fill that found nothing', () => {
     ]);
     expect(await fill(answers)).toHaveLength(1);
     expect(answers).toHaveBeenCalled();
+  });
+
+  it('still looks for a new song the similarity source knows', async () => {
+    // The first song is one nobody knows, and the fill spends its searches on
+    // the artist and genre for nothing: the rest is armed.
+    asked.mockResolvedValueOnce([]);
+    const nothing = vi.fn(async () => []);
+    await fill(nothing);
+
+    // The next song is known, with suggestions the rest never saw. Holding
+    // them back left the queue empty for five minutes.
+    const next: TrackMetadata = { ...seed, id: 'next', title: 'SCIENTIST', artist: 'TWICE' };
+    const answers = vi.fn(async () => [
+      { ...seed, id: 'found', title: 'Something', artist: 'Someone' },
+    ]);
+    const found = await resolveNextTracks({
+      seeds: [next],
+      library: [],
+      played: [],
+      excludeArtists: new Set(),
+      spotifyAvailable: true,
+      searchSpotify: answers,
+      tracksLikeArtist: async () => [],
+    });
+    expect(found).toHaveLength(1);
+    expect(answers).toHaveBeenCalled();
+  });
+
+  it('still looks for a new song known only by its artist', async () => {
+    // The song after the unknown one is not known either, but its artist is:
+    // forty suggestions, and the rest held them all back.
+    asked.mockResolvedValue([]);
+    const nothing = vi.fn(async () => []);
+    await fill(nothing);
+
+    askedArtist.mockResolvedValueOnce([{ artist: 'Someone', title: 'Something', matchScore: 1 }]);
+    const next: TrackMetadata = { ...seed, id: 'next', title: 'REBEL HEART', artist: 'IVE' };
+    const answers = vi.fn(async () => [
+      { ...seed, id: 'found', title: 'Something', artist: 'Someone' },
+    ]);
+    const found = await resolveNextTracks({
+      seeds: [next],
+      library: [],
+      played: [],
+      excludeArtists: new Set(),
+      spotifyAvailable: true,
+      searchSpotify: answers,
+      tracksLikeArtist: async () => [],
+    });
+    expect(found).toHaveLength(1);
+    expect(answers).toHaveBeenCalled();
+  });
+
+  it('lets a song through the rest only once', async () => {
+    const nothing = vi.fn(async () => []);
+    // Armed on the first song.
+    await fill(nothing);
+    const spentFirst = nothing.mock.calls.length;
+
+    const other: TrackMetadata = { ...seed, id: 'other', title: 'Another Song' };
+    const ask = () =>
+      resolveNextTracks({
+        seeds: [other],
+        library: [],
+        played: [],
+        excludeArtists: new Set(),
+        spotifyAvailable: true,
+        searchSpotify: nothing,
+        tracksLikeArtist: async () => [],
+      });
+    // Let through once, and it finds nothing either...
+    await ask();
+    const spentSecond = nothing.mock.calls.length;
+    expect(spentSecond).toBeGreaterThan(spentFirst);
+    // ...so it is one of the songs the rest is about now.
+    await ask();
+    expect(nothing).toHaveBeenCalledTimes(spentSecond);
   });
 
   it('forgets the rest as soon as anything is found', async () => {

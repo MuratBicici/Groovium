@@ -242,14 +242,14 @@ const HANDLERS: Record<string, Handler> = {
   equaliser_release_tab: () => null,
   equaliser_hold_tab: () => null,
   equaliser_hand_back: () => null,
-  lastfm_has_api_key: () => false,
-  // Enough of Last.fm for the front page's genre shelves, without a key: the
+  listenbrainz_has_token: () => false,
+  // Enough of ListenBrainz for the front page's genre shelves, without a token: the
   // demo's artists' tags, and the collection's songs under each.
-  lastfm_artist_tags: (args) =>
+  listenbrainz_artist_tags: (args) =>
     genresOf(
       Object.keys(GENRES).find((name) => name.toLowerCase() === String(args.artist ?? '').toLowerCase()) ?? '',
     ).map((name, at) => ({ name, count: 100 - at * 30 })),
-  lastfm_tag_tracks: (args) =>
+  listenbrainz_tag_tracks: (args) =>
     Number(args.page ?? 1) > 1
       ? []
       : tracks()

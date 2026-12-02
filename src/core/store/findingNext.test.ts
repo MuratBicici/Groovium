@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/core/station', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/core/station')>()),
-  hasApiKey: vi.fn(async () => true),
+  hasToken: vi.fn(async () => true),
   resolveNextTracks: vi.fn(async () => []),
 }));
 
@@ -19,7 +19,7 @@ import type {
 /**
  * Next, pressed at the end of what there is to play.
  *
- * The station has to go and find a song, which is a Last.fm lookup and some
+ * The station has to go and find a song, which is a ListenBrainz lookup and some
  * Spotify searches — seconds, sometimes. The press has to be seen to have been
  * heard for all of that, and nothing else that happens meanwhile may be
  * trampled by the answer when it finally comes.

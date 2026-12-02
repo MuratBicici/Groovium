@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/core/station', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/core/station')>()),
-  hasApiKey: vi.fn(async () => true),
+  hasToken: vi.fn(async () => true),
   resolveNextTracks: vi.fn(async () => []),
 }));
 
@@ -19,7 +19,7 @@ import type {
 /**
  * What the station costs a listener who has not switched it on.
  *
- * Finding a successor is a Last.fm lookup and up to a dozen Spotify searches,
+ * Finding a successor is a ListenBrainz lookup and up to a dozen Spotify searches,
  * and the queue it fills is emptied on every ordinary track change — that is
  * what keeps one run's suggestions out of the next. Together those two meant
  * every skip, every next track of a playlist and every song picked by hand paid

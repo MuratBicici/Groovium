@@ -221,7 +221,7 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'radio.onAir': 'Radyo',
   'radio.leave': 'Radyodan çık',
   'radio.offInRadio': 'Radyo açıkken kullanılamaz',
-  'radio.needsKey': 'Radyolar şarkılarını Last.fm üzerinden bulur. Ayarlar, Bağlantılar’dan bir Last.fm anahtarı ekleyin.',
+  'radio.needsKey': 'Radyolar şarkılarını ListenBrainz üzerinden bulur. Ayarlar, Bağlantılar’dan bir ListenBrainz jetonu ekleyin.',
   'radio.needsSpotify': 'Radyolar Spotify’dan çalar. Önce Spotify’a bağlanın.',
   'radio.nothingFound': '{name} radyosu için şu an bir şey bulunamadı.',
   'library.focus': 'Odak',
@@ -460,7 +460,7 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'home.genre1': '{Genre} sevenlere',
   'home.genre2': 'Bugün için {genre}',
   'home.genresHeading': 'Sizin için seçilenler',
-  'home.genresNeedKey': 'En çok dinlediğiniz türlerin rafları Last.fm’den gelir. Burada görmek için Ayarlar › Bağlantılar’dan bir Last.fm API anahtarı ekleyin.',
+  'home.genresNeedKey': 'En çok dinlediğiniz türlerin rafları ListenBrainz’den gelir. Burada görmek için Ayarlar › Bağlantılar’dan bir ListenBrainz jetonu ekleyin.',
   'home.liked': 'Beğenilenler',
   'home.likedSongs': 'Beğenilen şarkılar',
   'home.likedEmpty': 'Spotify’da beğendiğiniz şarkılar ve kaydettiğiniz albümler burada görünür.',
@@ -508,24 +508,18 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'station.heading': 'Sonsuz çalma',
   'station.dialog': 'Sonsuz çalmayı kur',
   'station.intro':
-    'Çalma listesi bittiğinde, o an çalan şarkıya benzeyen bir şarkı bulup müziği sürdürür. Öneriler Last.fm’den gelir ve ücretsiz bir API anahtarı gerektirir.',
+    'Çalma listesi bittiğinde, o an çalan şarkıya benzeyen bir şarkı bulup müziği sürdürür. Öneriler ListenBrainz’den gelir ve ücretsiz bir kullanıcı jetonu gerektirir.',
   'station.optional': 'Tamamen isteğe bağlı — geri kalan her şey onsuz da çalışır.',
-  'station.step1': 'Bir API hesabı oluşturun',
-  'station.formIntro': 'Formda dört alan var. Yalnızca ilk ikisi önemli:',
-  'station.fieldName': 'Application name',
-  'station.fieldNameValue': 'ne olursa — “Groovium” iş görür',
-  'station.fieldDescription': 'Application description',
-  'station.fieldDescriptionValue': 'ne olursa',
-  'station.fieldHomepage': 'Application homepage',
-  'station.fieldCallback': 'Callback URL',
-  'station.fieldBlank': 'boş bırakın',
-  'station.callbackNote':
-    'Son ikisi Last.fm’in oturum açma akışına ait. Groovium sizi hiçbir zaman oturum açtırmaz — yalnızca hangi şarkıların benzer olduğunu sorar, bunun için de anahtar yeter.',
-  'station.openLastfm': 'Last.fm’i aç ↗',
+  'station.step1': 'Kullanıcı jetonunuzu kopyalayın',
+  'station.tokenHow':
+    'ListenBrainz’e giriş yapın (ücretsiz bir MusicBrainz hesabı yeter) ve Settings sayfasını açın. Kullanıcı jetonunuz (User token) sayfanın en üstündedir.',
+  'station.tokenUse':
+    'Groovium onu yalnızca hangi şarkıların benzer olduğunu sormak için kullanır. Ne dinlediğinizi hiçbir yere göndermez.',
+  'station.openListenbrainz': 'ListenBrainz’i aç ↗',
   'station.step2': 'Buraya yapıştırın',
-  'station.keyPlaceholder': '32 karakterlik API anahtarı',
+  'station.keyPlaceholder': 'Kullanıcı jetonu',
   'station.footnote':
-    'Anahtar hemen çıkar — onaylanacak bir şey, bağlanacak bir hesap yok. Kitaplığınızdaki şarkılar öncelikli seçilir, bu yüzden sonsuz çalma genellikle hiçbir maliyet çıkarmadan sürer.',
+    'Jeton hemen oradadır — onaylanacak bir şey, kaydedilecek bir uygulama yok. Kitaplığınızdaki şarkılar öncelikli seçilir, bu yüzden sonsuz çalma genellikle hiçbir maliyet çıkarmadan sürer.',
 
   'settings.close': 'Ayarları kapat',
   'settings.appearance': 'Görünüm',
@@ -635,11 +629,11 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'settings.forgetSpotifyTitle': 'Spotify unutulsun mu?',
   'settings.forgetSpotifyBody':
     'Spotify’dan çıkış yapılır ve girdiğiniz Client ID silinir. Yeniden bağlanmak için Client ID’yi tekrar girmeniz gerekir. Spotify’daki listeleriniz yerinde kalır.',
-  'settings.forgetLastfmTitle': 'Last.fm anahtarı unutulsun mu?',
-  'settings.forgetLastfmBody':
-    'Girdiğiniz Last.fm API anahtarı silinir ve sonsuz çalma kapanır. Yeniden açmak için anahtarı tekrar girmeniz gerekir.',
+  'settings.forgetListenbrainzTitle': 'ListenBrainz jetonu unutulsun mu?',
+  'settings.forgetListenbrainzBody':
+    'Girdiğiniz ListenBrainz jetonu silinir ve sonsuz çalma kapanır. Yeniden açmak için jetonu tekrar girmeniz gerekir.',
   'settings.spotifyHint': 'Spotify’dan arayıp çalın.',
-  'settings.lastfmHint': 'Sonsuz çalma için sonraki şarkıyı bulur.',
+  'settings.listenbrainzHint': 'Sonsuz çalma için sonraki şarkıyı bulur.',
   'settings.lights': 'Işıklar',
   'settings.general': 'Genel',
   'settings.window': 'Pencere',

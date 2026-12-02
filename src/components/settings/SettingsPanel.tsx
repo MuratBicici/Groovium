@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/core/i18n';
 import { useSettingsStore } from '@/core/settings/store';
 import { DEFAULT_THEME } from '@/core/settings/themes';
-import { hasApiKey } from '@/core/station/lastfm';
+import { hasToken } from '@/core/station/listenbrainz';
 import { hasClientId } from '@/core/security/spotifyAuth';
 import { isTauri } from '@/core/utils/env';
 import { useUpdateStore } from '@/core/updates/store';
@@ -72,7 +72,7 @@ const SLIDE_MS = 260;
  * the list closes the panel as it always has. Closed, it forgets the page, so
  * it always opens on the list.
  *
- * Deliberately not where a key is entered. Spotify and Last.fm each already
+ * Deliberately not where a key is entered. Spotify and ListenBrainz each already
  * have a setup flow that explains what the key is for and what the form asks
  * for, written at the moment it becomes relevant; a second, shorter copy in
  * here would be the one people found first and the worse of the two. What this
@@ -104,7 +104,7 @@ export function SettingsPanel({
   const [stationReady, setStationReady] = useState(false);
 
   const refresh = useCallback(async () => {
-    const [spotify, station] = await Promise.all([hasClientId(), hasApiKey()]);
+    const [spotify, station] = await Promise.all([hasClientId(), hasToken()]);
     setSpotifyReady(spotify);
     setStationReady(station);
   }, []);
@@ -124,7 +124,7 @@ export function SettingsPanel({
     forgetResult();
 
     let current = true;
-    void Promise.all([hasClientId(), hasApiKey()]).then(([spotify, station]) => {
+    void Promise.all([hasClientId(), hasToken()]).then(([spotify, station]) => {
       if (!current) return;
       setSpotifyReady(spotify);
       setStationReady(station);

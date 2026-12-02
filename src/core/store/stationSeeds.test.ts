@@ -5,12 +5,12 @@ import type { TrackMetadata } from '@/core/types';
 /**
  * Which tracks the next suggestion is allowed to be about.
  *
- * The station used to ask about exactly one track, so one song Last.fm has
+ * The station used to ask about exactly one track, so one song ListenBrainz has
  * never heard of ended a run that was going fine. It now asks about the run —
  * which immediately raises the question this file exists to answer.
  *
  * Play two K-pop songs, then pick a Turkish song out of search. If the pool
- * were simply "the last four tracks", a Turkish song Last.fm knows nothing
+ * were simply "the last four tracks", a Turkish song ListenBrainz knows nothing
  * about would be answered with K-pop. It is not: choosing a song by hand ends
  * the run, and the pool resets to that song rather than reaching back past it.
  *

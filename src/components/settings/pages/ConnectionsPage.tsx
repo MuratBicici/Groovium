@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useT } from '@/core/i18n';
-import { clearApiKey } from '@/core/station/lastfm';
+import { clearToken } from '@/core/station/listenbrainz';
 import { usePlayerStore } from '@/core/store';
 import { RemoveSheet, SheetPresence } from '@/components/spotify/CrateSheets';
 import { CardDivider, Connection, Group } from '../parts';
 
-type Service = 'spotify' | 'lastfm';
+type Service = 'spotify' | 'listenbrainz';
 
 /**
  * The services Groovium can use, whether each is set up, and the way to the
@@ -13,7 +13,7 @@ type Service = 'spotify' | 'lastfm';
  *
  * Forgetting one is asked first. It is a press away from the row's status and
  * undoes a setup that took finding a key on another site: the Spotify Client
- * ID, or the Last.fm API key. One press used to throw either away.
+ * ID, or the ListenBrainz token. One press used to throw either away.
  */
 export function ConnectionsPage({
   spotifyReady,
@@ -56,7 +56,7 @@ export function ConnectionsPage({
       // track on the deck and the drawer all go with it.
       await usePlayerStore.getState().forgetSpotify();
     } else {
-      await clearApiKey();
+      await clearToken();
     }
     await refresh();
   }
@@ -73,11 +73,11 @@ export function ConnectionsPage({
         />
         <CardDivider />
         <Connection
-          name="Last.fm"
-          hint={t('settings.lastfmHint')}
+          name="ListenBrainz"
+          hint={t('settings.listenbrainzHint')}
           ready={stationReady}
           onSetUp={onSetUpStation}
-          onForget={async () => setAsking('lastfm')}
+          onForget={async () => setAsking('listenbrainz')}
         />
       </Group>
 
@@ -85,8 +85,8 @@ export function ConnectionsPage({
         {asking && (
           <RemoveSheet
             label={t('settings.forget')}
-            title={asking === 'spotify' ? t('settings.forgetSpotifyTitle') : t('settings.forgetLastfmTitle')}
-            body={asking === 'spotify' ? t('settings.forgetSpotifyBody') : t('settings.forgetLastfmBody')}
+            title={asking === 'spotify' ? t('settings.forgetSpotifyTitle') : t('settings.forgetListenbrainzTitle')}
+            body={asking === 'spotify' ? t('settings.forgetSpotifyBody') : t('settings.forgetListenbrainzBody')}
             action={t('settings.forget')}
             onClose={() => setAsking(null)}
             onRemove={() => void forget(asking)}

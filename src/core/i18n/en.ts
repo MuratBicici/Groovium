@@ -231,7 +231,7 @@ export const en = {
   'radio.onAir': 'Radio',
   'radio.leave': 'Leave the radio',
   'radio.offInRadio': 'Not while a radio is on',
-  'radio.needsKey': 'Radios find their songs through Last.fm. Add a Last.fm key in Settings, Connections.',
+  'radio.needsKey': 'Radios find their songs through ListenBrainz. Add a ListenBrainz token in Settings, Connections.',
   'radio.needsSpotify': 'Radios play from Spotify. Connect Spotify first.',
   'radio.nothingFound': 'Nothing could be found for {name} radio just now.',
   'library.focus': 'Focus',
@@ -475,7 +475,7 @@ export const en = {
   'home.genre1': '{Genre} for you',
   'home.genre2': 'Today’s {genre}',
   'home.genresHeading': 'Picked for you',
-  'home.genresNeedKey': 'Shelves of the genres you play most come from Last.fm. Add a Last.fm API key in Settings › Connections to see them here.',
+  'home.genresNeedKey': 'Shelves of the genres you play most come from ListenBrainz. Add a ListenBrainz token in Settings › Connections to see them here.',
   'home.liked': 'Liked',
   'home.likedSongs': 'Liked songs',
   'home.likedEmpty': 'Songs you like and albums you save on Spotify show up here.',
@@ -524,24 +524,18 @@ export const en = {
   'station.heading': 'Infinite play',
   'station.dialog': 'Set up infinite play',
   'station.intro':
-    'Keeps the music going once a playlist ends, by finding a track similar to the one playing. Suggestions come from Last.fm and need a free API key.',
+    'Keeps the music going once a playlist ends, by finding a track similar to the one playing. Suggestions come from ListenBrainz and need a free user token.',
   'station.optional': 'Entirely optional — everything else works without it.',
-  'station.step1': 'Create an API account',
-  'station.formIntro': 'The form has four fields. Only the first two matter:',
-  'station.fieldName': 'Application name',
-  'station.fieldNameValue': 'anything — “Groovium” will do',
-  'station.fieldDescription': 'Application description',
-  'station.fieldDescriptionValue': 'anything',
-  'station.fieldHomepage': 'Application homepage',
-  'station.fieldCallback': 'Callback URL',
-  'station.fieldBlank': 'leave blank',
-  'station.callbackNote':
-    'The last two belong to Last.fm’s sign-in flow. Groovium never signs you in — it only asks which tracks are similar, and that needs the key alone.',
-  'station.openLastfm': 'Open Last.fm ↗',
+  'station.step1': 'Copy your user token',
+  'station.tokenHow':
+    'Sign in to ListenBrainz (a free MusicBrainz account does it) and open Settings. Your user token is at the top of the page.',
+  'station.tokenUse':
+    'Groovium only uses it to ask which songs are similar. It never sends what you listen to.',
+  'station.openListenbrainz': 'Open ListenBrainz ↗',
   'station.step2': 'Paste it here',
-  'station.keyPlaceholder': '32-character API key',
+  'station.keyPlaceholder': 'User token',
   'station.footnote':
-    'The key appears straight away — nothing to approve, no account to link. Tracks already in your library are preferred, so the station usually costs nothing to keep running.',
+    'The token is there straight away — nothing to approve, no app to register. Tracks already in your library are preferred, so the station usually costs nothing to keep running.',
 
   // Settings
   'settings.close': 'Close settings',
@@ -655,11 +649,11 @@ export const en = {
   'settings.forgetSpotifyTitle': 'Forget Spotify?',
   'settings.forgetSpotifyBody':
     'You are signed out of Spotify and the Client ID you entered is deleted. To connect again you will need to enter the Client ID again. Your playlists on Spotify stay as they are.',
-  'settings.forgetLastfmTitle': 'Forget the Last.fm key?',
-  'settings.forgetLastfmBody':
-    'The Last.fm API key you entered is deleted and infinite play turns off. To turn it on again you will need to enter the key again.',
+  'settings.forgetListenbrainzTitle': 'Forget the ListenBrainz token?',
+  'settings.forgetListenbrainzBody':
+    'The ListenBrainz token you entered is deleted and infinite play turns off. To turn it on again you will need to enter the token again.',
   'settings.spotifyHint': 'Search and play from Spotify.',
-  'settings.lastfmHint': 'Finds the next song for infinite play.',
+  'settings.listenbrainzHint': 'Finds the next song for infinite play.',
   // The pages Settings is divided into, the headings on their cards, and the
   // line under each page's name in the list.
   'settings.lights': 'Lights',

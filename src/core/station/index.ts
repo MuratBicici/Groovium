@@ -1,18 +1,18 @@
 import type { LibraryTrack } from '@/core/library';
 import { libraryTrackToMetadata } from '@/core/library';
 import type { TrackMetadata } from '@/core/types';
-import { artistCandidates, similarTracks, type SimilarTrack } from './lastfm';
+import { artistCandidates, similarTracks, type SimilarTrack } from './listenbrainz';
 import { drawWeighted, orderSeeds, similarityWeight, weightedShuffle } from './sampling';
 import { log } from '@/platform/log';
 import { SpotifyError } from '@/core/providers/spotifyApi';
 
-export { hasApiKey, setApiKey, clearApiKey, openAccountPage } from './lastfm';
-export type { SimilarTrack } from './lastfm';
+export { hasToken, setToken, clearToken, openTokenPage } from './listenbrainz';
+export type { SimilarTrack } from './listenbrainz';
 
 /**
  * Picking what plays next when a collection runs out.
  *
- * The whole design turns on one property of Last.fm: it is queried by **artist
+ * The whole design turns on one property of ListenBrainz: it is queried by **artist
  * and title**, not by a platform id. That is what lets a station started from a
  * local mp3 continue into a Spotify track and back again — no other similarity
  * API this app can reach works by name.
@@ -112,7 +112,7 @@ const SEARCHES_PER_ARTIST = 3;
 /**
  * How many suggestions one lookup tries to bring back.
  *
- * A single Last.fm call returns fifty candidates and this used to keep one,
+ * A single ListenBrainz call returns fifty candidates and this used to keep one,
  * discarding the rest — so every press of Next paid for another round trip.
  * Filling a short queue from the same answer makes the following presses
  * instant and costs nothing extra, because the extra depth comes only from
@@ -149,7 +149,7 @@ export function matchKey(artist: string, title: string): string {
  * trade rather than an obvious rule.
  *
  * Tags carry "(Remastered 2011)", " - Live at Wembley", "feat. Someone" and
- * stray punctuation; Last.fm mostly does not. Leaving them in means a track
+ * stray punctuation; ListenBrainz mostly does not. Leaving them in means a track
  * sitting in the library never matches and a Spotify search gets spent instead.
  */
 export function normalize(value: string): string {
@@ -234,7 +234,7 @@ export function findInLibrary(
   const seen = new Set<string>();
   for (const candidate of candidates) {
     const key = matchKey(candidate.artist, candidate.title);
-    // `seen` stops one library entry appearing twice when Last.fm lists the
+    // `seen` stops one library entry appearing twice when ListenBrainz lists the
     // same song under different spellings.
     if (exclude.has(key) || seen.has(key)) continue;
 
@@ -323,7 +323,7 @@ export interface ResolveOptions {
  * with similarity as a weight, because ordering by it made the station play the
  * same sequence after the same song every time — see `sampling.ts`.
  *
- * An empty list is an ordinary outcome, not a failure: Last.fm knows nothing
+ * An empty list is an ordinary outcome, not a failure: ListenBrainz knows nothing
  * about a great deal of music, and the station should fall quiet rather than
  * raise an error. Only an actual fault — an unreachable API, a rejected key —
  * throws.
@@ -354,7 +354,7 @@ function playedAt(played: readonly string[]): Map<string, number> {
  *
  * Exported for the same reason `matchKey` is: it decides how wide the pool
  * gets, it costs real requests, and calling it directly is the only way to
- * check either without a live Last.fm key.
+ * check either without a live ListenBrainz token.
  *
  * **It never goes quiet because of its own rules.** It used to. The
  * one-track-per-artist spread was a hard `continue`, so once the recent-artist
@@ -509,9 +509,9 @@ const NOTHING: Candidates = { kind: 'names', names: [] };
  * Run a lookup, treating a failure as an empty answer.
  *
  * Every tier here is one of several, so a tier that throws should cost its own
- * suggestions and nothing else: a Last.fm outage must still be able to fall
+ * suggestions and nothing else: a ListenBrainz outage must still be able to fall
  * through to Spotify. The tier is named in the warning, because "the station
- * found nothing" and "Last.fm rejected the key" look identical from outside.
+ * found nothing" and "ListenBrainz rejected the key" look identical from outside.
  */
 /**
  * Run a lookup, and let the fill carry on without it if it fails.
@@ -519,7 +519,7 @@ const NOTHING: Candidates = { kind: 'names', names: [] };
  * Falling quiet is right: a station is a background thing, and an error banner
  * over a lookup nobody asked for would be worse than the silence. What was
  * wrong is that falling quiet was *all* it did. The caller got an empty list,
- * which is also what Last.fm says about a song it has never heard of, so a
+ * which is also what ListenBrainz says about a song it has never heard of, so a
  * refusal and an unknown song were the same event — and the rest below, which
  * exists to stop the station hammering a pool that has nothing in it, was being
  * armed by refusals that said nothing about the pool at all.
@@ -546,7 +546,7 @@ async function quietly<T>(
  *
  * The deeper tiers cost about nine requests between them, and a pool of four
  * seeds that were all dead ends would otherwise spend forty on a single fill —
- * enough for Spotify's rolling window to start answering 429 and for Last.fm to
+ * enough for Spotify's rolling window to start answering 429 and for ListenBrainz to
  * take an interest. Two is enough for the case this is all for, which is one
  * unknown track among several known ones.
  */
@@ -563,7 +563,7 @@ async function deeperCandidatesFor(
   options: ResolveOptions,
   purse: SearchPurse,
 ): Promise<Candidates> {
-  // Last.fm knows far more artists than it knows tracks.
+  // ListenBrainz knows far more artists than it knows tracks.
   const byArtist = await quietly('artist', () => artistCandidates(seed.artist), purse);
   if (byArtist.length > 0) return { kind: 'names', names: byArtist };
 
@@ -676,7 +676,7 @@ async function pickFrom(
  * How long the station leaves Spotify alone after spending searches for nothing.
  *
  * The budget bounds one fill. It does not bound the next one, and a station
- * that cannot find anything is not a rare case — a library Last.fm does not
+ * that cannot find anything is not a rare case — a library ListenBrainz does not
  * know, a taste Spotify's search does not match. Every song was a fresh seed,
  * a fresh twelve searches, and the same nothing: about two hundred and forty an
  * hour, all of them spent to say "still nothing".
@@ -684,12 +684,21 @@ async function pickFrom(
  * So a fill that spends searches and comes back empty buys a quiet spell, and
  * consecutive ones buy longer spells. The library tier still runs throughout —
  * it costs no requests, and it is the tier most likely to have an answer anyway.
+ *
+ * A song the rest was not armed on is let through, once. Its suggestions are
+ * new, not the same nothing asked again, and holding them back is how the
+ * first song the source did not know left the next ones with an empty queue
+ * for five minutes — "SCIENTIST" with eighty-two suggestions from its own
+ * lookup, then "REBEL HEART" with forty from its artist's. If it finds nothing
+ * too, it joins the songs the rest is about, and the rest grows as before.
  */
 const BARREN_REST_MS = 5 * 60_000;
 const BARREN_REST_CAP_MS = 30 * 60_000;
 
 let restUntil = 0;
 let restLength = BARREN_REST_MS;
+/** The songs whose fills armed the rest, by `trackKey`. */
+let restSeeds = new Set<string>();
 
 /**
  * Ask Spotify again from now on.
@@ -701,12 +710,22 @@ let restLength = BARREN_REST_MS;
 export function forgetStationRest(): void {
   restUntil = 0;
   restLength = BARREN_REST_MS;
+  restSeeds = new Set();
 }
 
 export async function resolveNextTracks(
   options: ResolveOptions,
   limit = SUGGESTION_DEPTH,
 ): Promise<TrackMetadata[]> {
+  // How long a fill took is what a listener feels as the queue being late,
+  // and nothing else in the log says it.
+  const started = Date.now();
+  const found = await fill(options, limit);
+  log('info', 'station', `found ${found.length} in ${Date.now() - started} ms`);
+  return found;
+}
+
+async function fill(options: ResolveOptions, limit: number): Promise<TrackMetadata[]> {
   // Seeds are tried in a weighted order rather than one being chosen, so a
   // dead end costs a request instead of the run. In the ordinary case the
   // first seed answers and the rest are never asked about.
@@ -719,10 +738,15 @@ export async function resolveNextTracks(
   // — both mean "do not search" — but it does mean this cannot be read as the
   // account having gone away.
   const resting = Date.now() < restUntil;
+  const asGiven = options;
   if (resting) options = { ...options, spotifyAvailable: false };
 
   for (const seed of orderSeeds(options.seeds)) {
     const bySong = await quietly('track', () => similarTracks(seed.artist, seed.title), purse);
+
+    // A song the rest was not about gets its one full try. See `BARREN_REST_MS`.
+    const fresh = resting && !restSeeds.has(trackKey(seed));
+    const seedOptions = fresh ? asGiven : options;
 
     let candidates: Candidates = { kind: 'names', names: bySong };
     if (bySong.length === 0) {
@@ -730,10 +754,10 @@ export async function resolveNextTracks(
       // expensive one, or a pool of dead ends turns one fill into a burst.
       if (deepBudget <= 0) continue;
       deepBudget--;
-      candidates = await deeperCandidatesFor(seed, options, purse);
+      candidates = await deeperCandidatesFor(seed, seedOptions, purse);
     }
 
-    const picked = await pickFrom(candidates, options, limit, purse);
+    const picked = await pickFrom(candidates, seedOptions, limit, purse);
     if (picked.length > 0) {
       // Anything at all clears the rest: whatever was wrong is not wrong now.
       forgetStationRest();
@@ -752,9 +776,13 @@ export async function resolveNextTracks(
   // Stacking a five-minute rest on top of that — doubling to thirty — is how a
   // moment's trouble became a feature that looked switched off, with nothing
   // anywhere to say why.
-  if (!resting && !purse.refused && purse.left < SPOTIFY_SEARCH_BUDGET) {
+  //
+  // Resting already and searching anyway, for a song that was let through, is
+  // the same evidence a fresh fill gives, and extends the rest the same way.
+  if (purse.left < SPOTIFY_SEARCH_BUDGET && !purse.refused) {
     restUntil = Date.now() + restLength;
     restLength = Math.min(restLength * 2, BARREN_REST_CAP_MS);
+    for (const seed of options.seeds) restSeeds.add(trackKey(seed));
   }
   return [];
 }

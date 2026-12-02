@@ -1,7 +1,7 @@
 import type { TrackMetadata } from '@/core/types';
 import { account } from '@/core/security/spotifyAuth';
 import { artistCounts, heard, lastHeard, type Heard } from '@/core/listening/history';
-import { artistTags, hasApiKey, tagTracks, type SimilarTrack, type Tag } from '@/core/station/lastfm';
+import { artistTags, hasToken, tagTracks, type SimilarTrack, type Tag } from '@/core/station/listenbrainz';
 import { artistKey, matchKey, trackKey } from '@/core/station';
 import { log } from '@/platform/log';
 import {
@@ -23,7 +23,7 @@ import { played, type Played } from './spotifySpotlight';
  * Spotify's laid together. A shelf for each of the few genres somebody plays
  * most, made once a day. And the songs they liked.
  *
- * The genre shelves are the expensive ones. The genres are Last.fm's tags,
+ * The genre shelves are the expensive ones. The genres are MusicBrainz tags, read through ListenBrainz,
  * which cost Spotify nothing, and the songs are found on Spotify by name: a
  * few dozen searches on the day a shelf is first made, fewer after, since a
  * song found once is remembered. Once a day, against a quota that runs out in
@@ -103,7 +103,7 @@ const ARTISTS_WEIGHED = 12;
  * Spotify searches one shelf may spend finding its songs.
  *
  * A little over the shelf's length, for the songs Spotify does not have under
- * the name Last.fm gives. Each answer is kept (see `FOUND_KEY`), so a second
+ * the name ListenBrainz gives. Each answer is kept (see `FOUND_KEY`), so a second
  * day under the same tag costs less than the first.
  */
 const SEARCHES_PER_SHELF = 16;
@@ -111,7 +111,7 @@ const SEARCHES_PER_SHELF = 16;
 /** How many of a tag's pages a day may start on. Fifty songs to a page. */
 const PAGES = 4;
 
-/** A tag weaker than this on an artist says little about them. Last.fm weighs from 0 to 100. */
+/** A tag weaker than this on an artist says little about them. Weights run from 0 to 100, the strongest at 100. */
 const WEAKEST_TAG = 10;
 
 /**
@@ -160,7 +160,7 @@ export function weighArtists(
 
 /**
  * The genres somebody plays most, best first: each artist's tags, by how
- * strongly Last.fm's listeners file them there and how much the artist weighs.
+ * strongly listeners file them there and how much the artist weighs.
  */
 export function pickGenres(
   artists: readonly (readonly [string, number])[],
@@ -322,7 +322,7 @@ export function stillGood(saved: Saved, day: string, who: string | null): boolea
   return saved.day === day && (who === null || saved.account === null || saved.account === who);
 }
 
-/** How many Last.fm or Spotify questions go out together while shelves are being made. */
+/** How many ListenBrainz or Spotify questions go out together while shelves are being made. */
 const ASKED_AT_ONCE = 4;
 
 /**
@@ -409,10 +409,10 @@ export function shelvesAreComing(now = Date.now()): boolean {
 /**
  * Today's genre shelves: made once a day and kept, or made now.
  *
- * The genres are Last.fm's tags for the artists somebody plays most — Spotify
+ * The genres are ListenBrainz's tags for the artists somebody plays most — Spotify
  * still has a field for genres and leaves it empty for most artists — and the
  * songs are the ones most listened to under each tag, found on Spotify by
- * name. Without a Last.fm key there are none, and the answer says why.
+ * name. Without a ListenBrainz token there are none, and the answer says why.
  *
  * A day on which a search was refused is not saved, so the next opening tries
  * again rather than the drawer being a shelf short until tomorrow.
@@ -448,7 +448,7 @@ async function make(now: number, asked: number): Promise<GenreAnswer> {
   const artists = weighArtists(top, artistCounts(listened, 'spotify'));
   if (artists.length === 0) return { shelves: [], none: 'nothing-yet' };
 
-  // Each artist's tags, from what was kept or from Last.fm.
+  // Each artist's tags, from what was kept or from ListenBrainz.
   const keptTags = readKept<Tag[]>(TAGS_KEY);
   const tags = new Map<string, Tag[]>();
   const unknown: string[] = [];
@@ -469,7 +469,7 @@ async function make(now: number, asked: number): Promise<GenreAnswer> {
       }
       // Without a key every artist fails the same way; asking the rest would
       // only fail that many more times.
-      if (!(await hasApiKey().catch(() => false))) return { shelves: [], none: 'no-key' };
+      if (!(await hasToken().catch(() => false))) return { shelves: [], none: 'no-key' };
       log('warn', 'home', 'could not read an artist’s tags', answer.reason);
     }
   }

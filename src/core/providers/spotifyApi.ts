@@ -631,7 +631,7 @@ export async function albumTracks(album: SpotifyAlbum): Promise<TrackMetadata[]>
 /**
  * How many artists from a genre get their top tracks fetched.
  *
- * Two, because each is a request and this runs only when Last.fm has come up
+ * Two, because each is a request and this runs only when ListenBrainz has come up
  * empty twice. Two artists is twenty candidates, which is more than enough for
  * the station to draw a handful from.
  */
@@ -690,11 +690,11 @@ async function tracksByArtist(artist: ApiArtist): Promise<TrackMetadata[]> {
 /**
  * Playable tracks by artists Spotify files under the same genre as this one.
  *
- * The station's last source of similarity, for a track Last.fm knows nothing
+ * The station's last source of similarity, for a track ListenBrainz knows nothing
  * about under an artist it knows nothing about either.
  *
  * Spotify withdrew `/recommendations` and `related-artists` from new apps in
- * November 2024, which is why the station is built on Last.fm at all. This tier
+ * November 2024, which is why the station is built on ListenBrainz at all. This tier
  * reconstructs enough of the idea out of what is left: the seed artist's genre,
  * then who else is in it, then what those artists have.
  *
@@ -740,7 +740,7 @@ const filed = (artist: ApiArtist): FiledArtist => ({ name: artist.name, genres: 
  *
  * Not a search, so not the quota that runs out: `/me/top` answered while
  * `/search` was refusing. The genres come along, though for most artists
- * Spotify leaves them empty now — the front page asks Last.fm instead.
+ * Spotify leaves them empty now — the front page asks ListenBrainz instead.
  */
 export async function topArtists(): Promise<FiledArtist[]> {
   const data = await request<{ items?: (ApiArtist | null)[] }>(

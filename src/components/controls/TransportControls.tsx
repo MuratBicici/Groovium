@@ -15,7 +15,7 @@ import { LikeButton } from './LikeButton';
 import { useT } from '@/core/i18n';
 
 interface TransportControlsProps {
-  /** Raised when infinite play is switched on before a Last.fm key exists. */
+  /** Raised when infinite play is switched on before a ListenBrainz token exists. */
   onStationNeedsSetup: () => void;
 }
 

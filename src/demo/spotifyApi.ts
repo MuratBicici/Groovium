@@ -79,7 +79,7 @@ function apiAlbum(album: ReturnType<typeof albums>[number]) {
 }
 
 /**
- * What the demo's artists are filed under — by Last.fm's listeners, for the
+ * What the demo's artists are filed under — by listeners, for the
  * front page's genre shelves (see `tauriCore`), and as Spotify's genres on
  * the top artists. Invented, like the artists.
  */

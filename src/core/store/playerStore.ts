@@ -59,13 +59,13 @@ import {
 import {
   artistKey,
   forgetStationRest,
-  hasApiKey as hasLastfmKey,
+  hasToken as hasStationToken,
   resolveNextTracks,
   trackKey,
 } from '@/core/station';
 import { searchTracks, tracksLikeArtist } from '@/core/providers/spotifyApi';
 import { nextOnRadio, radioById, radioContext, radioOf } from '@/core/radio';
-import { artistCandidates, tagTracks } from '@/core/station/lastfm';
+import { artistCandidates, tagTracks } from '@/core/station/listenbrainz';
 import { getLyrics } from '@/core/lyrics/api';
 import { clamp } from '@/core/utils/time';
 import { volumeToAmplitude } from '@/core/utils/volume';
@@ -110,7 +110,7 @@ const SESSION_SAVE_DEBOUNCE_MS = 800;
  * How many recently played tracks the station refuses to suggest again.
  *
  * Without this the station ping-pongs between two songs that each name the
- * other as their closest match, which is common near the top of Last.fm's
+ * other as their closest match, which is common near the top of ListenBrainz's
  * results. Capped so a long run does not grow without bound.
  */
 const STATION_MEMORY = 60;
@@ -130,7 +130,7 @@ const STATION_ARTIST_MEMORY = 3;
 /**
  * How many of a run's own tracks the next suggestion is drawn from.
  *
- * The station used to ask about exactly one track, so a single song Last.fm has
+ * The station used to ask about exactly one track, so a single song ListenBrainz has
  * never heard of ended a run that was going fine. Asking about the run instead
  * of the song makes a dead end cost a lookup rather than the music.
  *
@@ -241,7 +241,7 @@ export interface PlayerState {
   /**
    * Suggestions lined up to follow, found while the current track still plays.
    *
-   * A queue rather than a single track because one Last.fm call answers with
+   * A queue rather than a single track because one ListenBrainz call answers with
    * fifty candidates: keeping several costs nothing and spares the next few
    * presses a round trip.
    */
@@ -340,12 +340,12 @@ export interface PlayerActions {
   duck: (factor: number) => Promise<void>;
   cycleRepeat: () => void;
   toggleShuffle: () => void;
-  /** Resolves false when there is no Last.fm key yet, so the UI can ask for one. */
+  /** Resolves false when there is no ListenBrainz token yet, so the UI can ask for one. */
   toggleStation: () => Promise<boolean>;
   /**
    * Put a radio on: one of Groovium's stations, which plays its kind of music
    * until something else is put on. Which one is playing is read off the
-   * collection — see `radioOf`. Resolves false with no Last.fm key.
+   * collection — see `radioOf`. Resolves false with no ListenBrainz token.
    */
   tuneRadio: (id: string, onFound?: (first: TrackMetadata) => void) => Promise<boolean>;
   /** Leave the radio. The song playing plays on, on its own. */
@@ -623,7 +623,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
    * station is switched on: the queue is emptied on every ordinary track change
    * — that is what keeps one run's suggestions out of the next — so without
    * this guard every skip, every next track of a playlist, every song picked by
-   * hand spent a Last.fm lookup and up to a dozen Spotify searches finding a
+   * hand spent a ListenBrainz lookup and up to a dozen Spotify searches finding a
    * successor for a listener who had the feature turned off and would never see
    * it. Invisible, and by far the largest thing this app was spending.
    *
@@ -1229,7 +1229,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
             shuffle: session.shuffle,
             // Only restore it if the key is still there; a key cleared between
             // runs would otherwise leave the button lit and doing nothing.
-            station: session.station === true && (await hasLastfmKey()),
+            station: session.station === true && (await hasStationToken()),
           });
         }
 
@@ -1431,7 +1431,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       // play, toggle or no toggle — the toggle only governs an ending track.
       if (await playStationTrack()) return;
 
-      // Nothing to suggest — no Last.fm key, or it knows nothing about this
+      // Nothing to suggest — no ListenBrainz token, or it knows nothing about this
       // track. Rather than leave the press unanswered, start the collection
       // again. Pointless for a lone track, which would just replay itself.
       const { playback } = get();
@@ -1624,7 +1624,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
 
       // Turning it on needs a key. Report rather than throw, so the caller can
       // open the setup sheet instead of showing an error.
-      if (!(await hasLastfmKey())) return false;
+      if (!(await hasStationToken())) return false;
 
       // A run of fills that searched and found nothing leaves Spotify alone
       // for a while. Pressing this is somebody saying they want the station
@@ -1638,7 +1638,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     async tuneRadio(id, onFound) {
       const radio = radioById(id);
       if (!radio) return true;
-      if (!(await hasLastfmKey())) return false;
+      if (!(await hasStationToken())) return false;
       if (!(await spotifyIsAuthenticated())) {
         set({ error: say('radio.needsSpotify') });
         return true;

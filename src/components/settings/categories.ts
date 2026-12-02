@@ -73,7 +73,7 @@ export function summarise(category: SettingsCategory, facts: SettingsFacts, t: T
     case 'connections': {
       const state = (name: string, ready: boolean) =>
         t(ready ? 'settings.summary.ready' : 'settings.summary.notReady', { name });
-      return `${state(t('panel.spotify'), facts.spotifyReady)} · ${state('Last.fm', facts.stationReady)}`;
+      return `${state(t('panel.spotify'), facts.spotifyReady)} · ${state('ListenBrainz', facts.stationReady)}`;
     }
     case 'about': {
       const version = t('settings.version', { version: facts.version });

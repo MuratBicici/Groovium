@@ -139,7 +139,7 @@ const ARRIVAL_STAGGERED = 8;
  * A shelf for each of the genres somebody plays most, new every day.
  *
  * Nothing at all once there is nothing to say: no listening to go on yet, or
- * none of it tagged on Last.fm. A front page with an empty shelf
+ * none of it tagged on ListenBrainz. A front page with an empty shelf
  * on it apologising for itself is worse than one shelf fewer.
  */
 export function GenreShelves() {

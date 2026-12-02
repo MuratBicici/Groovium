@@ -8,7 +8,7 @@ import { SIMILARITY_BIAS, drawWeighted, similarityWeight, weightedShuffle } from
  * random, and that similarity really does still steer it.
  */
 
-/** Six candidates spread across the range Last.fm actually reports. */
+/** Six candidates spread across the range ListenBrainz actually reports. */
 const CANDIDATES = ['a', 'b', 'c', 'd', 'e', 'f'];
 const SCORES: Record<string, number> = { a: 1, b: 0.82, c: 0.64, d: 0.46, e: 0.28, f: 0.1 };
 const byScore = (name: string) => similarityWeight(SCORES[name] as number);
@@ -60,7 +60,7 @@ describe('weightedShuffle', () => {
     expect(counts.size).toBe(CANDIDATES.length);
   });
 
-  it('can still lead with a candidate Last.fm scored at zero', () => {
+  it('can still lead with a candidate ListenBrainz scored at zero', () => {
     // Plenty of real candidates arrive at exactly zero. A weight of zero is
     // "never", not "unlikely", so those would be excluded rather than rare.
     //
