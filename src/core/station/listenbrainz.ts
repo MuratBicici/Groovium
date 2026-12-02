@@ -1,10 +1,14 @@
 import { isTauri } from '@/core/utils/env';
 
 /**
- * Bridge to the ListenBrainz lookup in `src-tauri/src/listenbrainz.rs`.
+ * Bridge to the station's sources in `src-tauri/src/`: YouTube Music's radio,
+ * NetEase and ListenBrainz for songs like a song, Deezer and ListenBrainz for
+ * similar artists, ListenBrainz for tags.
  *
- * It took over from Last.fm on 1 December 2026, when Last.fm began asking for
- * Pro, and answers in the shape Last.fm did: names in, names out, scores 0..1.
+ * They took over from Last.fm on 1 December 2026, when Last.fm began asking
+ * for Pro, and answer in the shape Last.fm did: names in, names out, scores
+ * 0..1. None of them needs a key. A ListenBrainz token is optional and
+ * widens what ListenBrainz can answer.
  *
  * The calls themselves live in Rust rather than here: MusicBrainz requires an
  * identifying `User-Agent`, which browsers refuse to let JavaScript set, and
@@ -45,10 +49,10 @@ export async function openTokenPage(): Promise<void> {
   await invoke('listenbrainz_open_account');
 }
 
-/** Tracks similar to this one, most similar first. */
+/** Tracks similar to this one, most similar first, from the first source that knows it. */
 export async function similarTracks(artist: string, title: string): Promise<SimilarTrack[]> {
   if (!isTauri()) return [];
-  return invoke<SimilarTrack[]>('listenbrainz_similar_tracks', { artist, title });
+  return invoke<SimilarTrack[]>('station_similar_tracks', { artist, title });
 }
 
 /**

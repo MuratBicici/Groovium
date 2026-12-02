@@ -14,6 +14,7 @@ mod logging;
 mod lyrics;
 mod media;
 mod metadata;
+mod netease;
 mod network;
 mod onscreen;
 mod playlists;
@@ -26,6 +27,7 @@ mod spotify;
 mod taskbar;
 mod tray;
 mod visualizer;
+mod youtube_music;
 
 use tauri::{Emitter, Manager, WindowEvent};
 
@@ -185,7 +187,7 @@ fn main() {
             listenbrainz::listenbrainz_set_token,
             listenbrainz::listenbrainz_clear_token,
             listenbrainz::listenbrainz_open_account,
-            listenbrainz::listenbrainz_similar_tracks,
+            listenbrainz::station_similar_tracks,
             listenbrainz::listenbrainz_artist_candidates,
             listenbrainz::listenbrainz_artist_tags,
             listenbrainz::listenbrainz_tag_tracks,

@@ -135,8 +135,14 @@ fn token() -> Result<Option<String>, String> {
     Ok(read)
 }
 
-fn need_token() -> Result<String, String> {
-    token()?.ok_or_else(|| "No ListenBrainz token configured.".to_string())
+/// The token, if one is kept. The station works without one: only the looser
+/// lookup and an artist's songs by listens need it. A store that cannot be
+/// read is the same as no token, said in the log.
+fn token_if_any() -> Option<String> {
+    token().unwrap_or_else(|e| {
+        log::warn!("[listenbrainz] could not read the token — {e}");
+        None
+    })
 }
 
 fn remember_token(value: Option<String>) {
@@ -614,7 +620,7 @@ fn recordings_of_song(title: &str, top: &[RawTopRecording]) -> Vec<String> {
 /// ListenBrainz's search goes down on its own — it did on the day of the move,
 /// and every lookup that reached it hung for the whole timeout — so its failing
 /// is taken as "not known", and only both failing as a failure.
-async fn song_recordings(token: &str, artist: &str, title: &str) -> Result<Vec<String>, String> {
+async fn song_recordings(token: Option<&str>, artist: &str, title: &str) -> Result<Vec<String>, String> {
     let title = clean_title(title);
     if artist.chars().count() + title.chars().count() > LOOKUP_MAX_CHARS {
         return Ok(Vec::new());
@@ -625,11 +631,12 @@ async fn song_recordings(token: &str, artist: &str, title: &str) -> Result<Vec<S
     }
     let found = match exact {
         Ok(Some(found)) => Some(found),
-        _ if fuzzy_is_down() => match exact {
+        // Without a token there is no looser lookup to try.
+        _ if token.is_none() || fuzzy_is_down() => match exact {
             Ok(_) => None,
             Err(first) => return Err(first),
         },
-        _ => match fuzzy_lookup(token, artist, &title).await {
+        _ => match fuzzy_lookup(token.unwrap_or_default(), artist, &title).await {
             Ok(found) => found,
             Err(e) => {
                 fuzzy_went_down();
@@ -650,15 +657,16 @@ async fn song_recordings(token: &str, artist: &str, title: &str) -> Result<Vec<S
         return Ok(Vec::new());
     };
 
-    let mut ids = match &found.artist {
-        Some(artist) => match top_recordings(token, artist).await {
+    let mut ids = match (&found.artist, token) {
+        (Some(artist), Some(token)) => match top_recordings(token, artist).await {
             Ok(top) => recordings_of_song(&title, &top),
             Err(e) => {
                 log::warn!("[listenbrainz] could not read the artist's songs — {e}");
                 Vec::new()
             }
         },
-        None => Vec::new(),
+        // Without a token, the recording the lookup found is asked about alone.
+        _ => Vec::new(),
     };
     if ids.is_empty() {
         ids.push(found.recording);
@@ -713,14 +721,9 @@ fn similar_from(lists: Vec<Vec<RawSimilarRecording>>, seeds: &[String]) -> Vec<S
 /// nothing about the track — that is an ordinary outcome for obscure or
 /// local-only music, and the station should fall quiet rather than show a
 /// failure.
-#[tauri::command(async)]
-pub async fn listenbrainz_similar_tracks(artist: String, title: String) -> Result<Vec<SimilarTrack>, String> {
-    let token = need_token()?;
-    let (artist, title) = (artist.trim(), title.trim());
-    if artist.is_empty() || title.is_empty() {
-        return Ok(Vec::new());
-    }
-    let seeds = song_recordings(&token, artist, title).await?;
+pub(crate) async fn similar_tracks(artist: &str, title: &str) -> Result<Vec<SimilarTrack>, String> {
+    let token = token_if_any();
+    let seeds = song_recordings(token.as_deref(), artist, title).await?;
     if seeds.is_empty() {
         log::info!("[listenbrainz] the song is not known");
         return Ok(Vec::new());
@@ -760,6 +763,58 @@ pub async fn listenbrainz_similar_tracks(artist: String, title: String) -> Resul
         seeds.len()
     );
     Ok(similar)
+}
+
+// --- The track lookup ---------------------------------------------------------
+
+/// Songs like this one, from the first source that knows it.
+///
+/// YouTube Music's radio first, NetEase's similar songs second, ListenBrainz
+/// third. The first two are unofficial and know far more; ListenBrainz is open
+/// and will be there. Each is asked only when the one before had nothing, and
+/// any of them failing — unreachable, refusing, answering in a shape this app
+/// no longer reads — is said in the log and passed over, never the end of the
+/// station. Only every source failing is a failure.
+#[tauri::command(async)]
+pub async fn station_similar_tracks(artist: String, title: String) -> Result<Vec<SimilarTrack>, String> {
+    let (artist, title) = (artist.trim(), title.trim());
+    if artist.is_empty() || title.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut failures = Vec::new();
+
+    match crate::youtube_music::similar_tracks(artist, title).await {
+        Ok(found) if !found.is_empty() => return Ok(found),
+        Ok(_) => {}
+        Err(e) => {
+            log::warn!("[youtube music] passed over — {e}");
+            failures.push(e);
+        }
+    }
+    match crate::netease::similar_tracks(artist, title).await {
+        Ok(found) if !found.is_empty() => return Ok(found),
+        Ok(_) => {}
+        Err(e) => {
+            log::warn!("[netease] passed over — {e}");
+            failures.push(e);
+        }
+    }
+    match similar_tracks(artist, title).await {
+        Ok(found) => {
+            if found.is_empty() && failures.len() == 2 {
+                return Err(failures.remove(0));
+            }
+            Ok(found)
+        }
+        Err(e) => {
+            log::warn!("[listenbrainz] passed over — {e}");
+            if failures.len() == 2 {
+                Err(failures.remove(0))
+            } else {
+                Ok(Vec::new())
+            }
+        }
+    }
 }
 
 // --- The artist fallback ----------------------------------------------------
@@ -872,7 +927,7 @@ async fn top_tracks(token: &str, artist: &str) -> Result<Vec<String>, String> {
 
 /// Candidates drawn from artists similar to this one.
 ///
-/// What `listenbrainz_similar_tracks` falls back to. The artist is almost
+/// What `station_similar_tracks` falls back to. The artist is almost
 /// always known even when the song is not, and a station that stops dead on
 /// one unknown song loses a run that was going fine.
 ///
@@ -885,7 +940,7 @@ async fn top_tracks(token: &str, artist: &str) -> Result<Vec<String>, String> {
 /// consumes it is unchanged. Fails only when every source failed.
 #[tauri::command(async)]
 pub async fn listenbrainz_artist_candidates(artist: String) -> Result<Vec<SimilarTrack>, String> {
-    let token = need_token()?;
+    let token = token_if_any();
     let artist = artist.trim();
     if artist.is_empty() {
         return Ok(Vec::new());
@@ -903,7 +958,12 @@ pub async fn listenbrainz_artist_candidates(artist: String) -> Result<Vec<Simila
             failed = Some(e);
         }
     }
-    match similar_artist_tracks(&token, artist).await {
+    // ListenBrainz's own artist path needs the token for an artist's songs.
+    let by_listenbrainz = match token.as_deref() {
+        Some(token) => similar_artist_tracks(token, artist).await,
+        None => Ok(Vec::new()),
+    };
+    match by_listenbrainz {
         Ok(found) if !found.is_empty() => {
             log::info!("[listenbrainz] {} songs by similar artists", found.len());
             return Ok(found);
@@ -1043,7 +1103,6 @@ struct RawTag {
 /// are written by the people listening, and most artists have some.
 #[tauri::command(async)]
 pub async fn listenbrainz_artist_tags(artist: String) -> Result<Vec<Tag>, String> {
-    need_token()?;
     let Some(id) = artist_id(artist.trim()).await? else {
         return Ok(Vec::new());
     };
@@ -1114,7 +1173,6 @@ fn popularity_band(page: u32) -> (u32, u32) {
 /// them on Spotify is the station's own work done again.
 #[tauri::command(async)]
 pub async fn listenbrainz_tag_tracks(tag: String, page: u32) -> Result<Vec<SimilarTrack>, String> {
-    need_token()?;
     let name = tag.trim();
     if name.is_empty() {
         return Ok(Vec::new());
