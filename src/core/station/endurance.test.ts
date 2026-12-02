@@ -153,7 +153,6 @@ async function runFor(world: World, tracks: number): Promise<number> {
           seeds,
           library: [],
           played: [...history, ...queue.map(trackKey)],
-          excludeArtists: new Set([...artists, artistKey(seeds[0]?.artist ?? '')]),
           spotifyAvailable: world.spotifyAvailable,
           searchSpotify: built.searchSpotify,
           tracksLikeArtist: built.byGenre,

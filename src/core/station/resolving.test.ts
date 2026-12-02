@@ -73,7 +73,6 @@ function resolve(overrides: Partial<Parameters<typeof resolveNextTracks>[0]> = {
     seeds: SEEDS,
     library: LIBRARY,
     played: [],
-    excludeArtists: new Set(),
     spotifyAvailable: false,
     searchSpotify: searchSpotify as never,
     tracksLikeArtist: tracksLikeArtist as never,
@@ -110,7 +109,7 @@ describe('when the track lookup answers', () => {
 
 describe('when a track is a dead end', () => {
   it('carries on with another track from the run instead of stopping', async () => {
-    // The reported fault. One song Last.fm has never heard of used to end a run
+    // The reported fault. One song ListenBrainz has never heard of used to end a run
     // that was going fine, because only that song was ever asked about.
     askedAboutTrack.mockImplementation(async (_artist: string, title: string) =>
       title === 'Watussi' ? [candidate('Neu', 'Hallogallo')] : [],

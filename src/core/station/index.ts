@@ -104,10 +104,75 @@ function noteRefusal(purse: SearchPurse, err: unknown): void {
  * never reached the candidates it was going to fall back on. Measured: that is
  * exactly what happened on the fourth return to the same song.
  *
- * Three leaves room for at least three artists to be tried, which is what the
- * spread rule wants anyway.
+ * Three leaves room for at least four artists to be tried in a fill of twelve.
  */
 const SEARCHES_PER_ARTIST = 3;
+
+/**
+ * The most songs by one artist the station plays in a row.
+ *
+ * Its only rule about artists. There used to be several — the last three
+ * artists held back, then halved in chance; one song per artist in a fill —
+ * and between them a vocal HOYO-MiX song was followed by somebody else's
+ * instrumental soundtrack every time, though HOYO-MiX's own next song was the
+ * closest thing there was. Four in a row is the limit the listener chose.
+ */
+export const MAX_ARTIST_RUN = 4;
+
+/** Whose songs a run is, and how many of them in a row, by `artistKey`. */
+export interface ArtistRun {
+  artist: string;
+  length: number;
+}
+
+const NO_RUN: ArtistRun = { artist: '', length: 0 };
+
+/** The run these artists end on, newest first. */
+export function trailingRun(artistsNewestFirst: readonly string[]): ArtistRun {
+  const [newest] = artistsNewestFirst;
+  if (newest === undefined) return NO_RUN;
+  let length = 0;
+  for (const artist of artistsNewestFirst) {
+    if (artist !== newest) break;
+    length++;
+  }
+  return { artist: newest, length };
+}
+
+/** Whether a song by this artist may come next. */
+export function mayFollow(run: ArtistRun, artist: string): boolean {
+  return artist !== run.artist || run.length < MAX_ARTIST_RUN;
+}
+
+/** The run once a song by this artist has come. */
+function extended(run: ArtistRun, artist: string): ArtistRun {
+  return artist === run.artist ? { artist, length: run.length + 1 } : { artist, length: 1 };
+}
+
+/** The words a title uses to say it is the song without its singing. */
+const WORDLESS = /\b(instrumental|inst\.?|off[ -]?vocal|karaoke|backing track|minus one)(?=\W|$)/i;
+
+/**
+ * Whether a title says it is the song without its singing.
+ *
+ * The station's matching cannot tell: "Ravings" and "Ravings - Instrumental"
+ * are one song to `matchKey`, which drops a qualifier after a dash. So after a
+ * sung song it took whichever Spotify listed first, and the similarity data
+ * often names the instrumental outright — "Re: Dreaming Angel" went straight
+ * to "Ravings - Instrumental" with the sung "Ravings" right there.
+ */
+export function isInstrumental(title: string): boolean {
+  return WORDLESS.test(title);
+}
+
+/** A title with its "- Instrumental" or "(Instrumental)" taken off. */
+export function withoutInstrumental(title: string): string {
+  const bare = title
+    .replace(/\s*[([{][^)\]}]*[)\]}]/g, (part) => (isInstrumental(part) ? '' : part))
+    .replace(/\s+[-–]\s+[^-–]*$/, (part) => (isInstrumental(part) ? '' : part))
+    .trim();
+  return bare || title;
+}
 
 /**
  * How many suggestions one lookup tries to bring back.
@@ -200,24 +265,20 @@ interface Match {
 }
 
 /**
- * Candidates that are already in the library, spread across artists.
+ * Candidates that are already in the library, drawn by similarity.
  *
- * Taking the most similar few sounds right and plays wrong: the top of a
- * `track.getSimilar` answer is mostly *other songs by the same artist*, so a
- * library holding that album filled every slot from it and the station became
- * one record on repeat.
- *
- * So artists are drawn one at a time — weighted by their best match, so a close
- * artist is likelier to come up first — and each contributes a single track
- * before any artist is asked for a second. A library too thin to fill the
- * request that way doubles up rather than returning short.
+ * At random with similarity as a weight, so the closest leads most often
+ * without the order being fixed. The only rule about artists is the run: see
+ * `MAX_ARTIST_RUN`. `run` is the one the playing songs end on.
  */
 export function findInLibrary(
   candidates: SimilarTrack[],
   library: LibraryTrack[],
   exclude: ReadonlySet<string>,
   limit = 1,
-  recentArtists: ReadonlySet<string> = new Set(),
+  run: ArtistRun = NO_RUN,
+  /** The playing song is sung: instrumentals only if nothing sung matched. */
+  sung = false,
 ): TrackMetadata[] {
   if (library.length === 0 || limit <= 0) return [];
 
@@ -228,9 +289,7 @@ export function findInLibrary(
     if (!byKey.has(key)) byKey.set(key, track);
   }
 
-  // Collect every match first. Cheap — the candidate list is already in hand —
-  // and a spread cannot be chosen from a list truncated at the top.
-  const byArtist = new Map<string, Match[]>();
+  let matches: Match[] = [];
   const seen = new Set<string>();
   for (const candidate of candidates) {
     const key = matchKey(candidate.artist, candidate.title);
@@ -241,46 +300,22 @@ export function findInLibrary(
     const match = byKey.get(key);
     if (!match) continue;
     seen.add(key);
+    matches.push({ track: libraryTrackToMetadata(match), artistKey: normalize(match.artist), score: candidate.matchScore });
+  }
 
-    const artistKey = normalize(match.artist);
-    const group = byArtist.get(artistKey) ?? [];
-    group.push({ track: libraryTrackToMetadata(match), artistKey, score: candidate.matchScore });
-    byArtist.set(artistKey, group);
+  // After a sung song, instrumentals are what is left when nothing sung matched.
+  if (sung && matches.some((m) => !isInstrumental(m.track.title))) {
+    matches = matches.filter((m) => !isInstrumental(m.track.title));
   }
 
   const picked: TrackMetadata[] = [];
-  // Artists heard in the last few tracks step aside. Spreading within one fill
-  // was not enough on its own: the next lookup is seeded from the track that
-  // just played, and its own artist sits at the top of what Last.fm returns, so
-  // the same band kept coming back around the moment a queue ran out.
-  const rested = [...byArtist.entries()]
-    .filter(([artist]) => !recentArtists.has(artist))
-    .map(([, group]) => group);
-  // Falling back to everyone matters for a library where one band holds most of
-  // the tracks — with nothing else to offer, repeating beats going silent.
-  const pools = rested.length > 0 ? rested : [...byArtist.values()];
-
-  // One pass per round: every artist offers a track before any offers a second.
   while (picked.length < limit) {
-    // Artists still holding something, each allowed one turn this round.
-    const round = pools.filter((p) => p.length > 0);
-    if (round.length === 0) break;
-
-    while (picked.length < limit && round.length > 0) {
-      // Rank an artist by its best remaining match, then let chance decide.
-      const pool = drawWeighted(round, (p) =>
-        similarityWeight(p.reduce((best, m) => Math.max(best, m.score), 0)),
-      );
-      if (!pool) break;
-      // Out of the round whether or not it yields — that is what makes this a
-      // round rather than a free-for-all the loudest artist would dominate.
-      round.splice(round.indexOf(pool), 1);
-
-      const chosen = drawWeighted(pool, (m) => similarityWeight(m.score));
-      if (!chosen) continue;
-      pool.splice(pool.indexOf(chosen), 1);
-      picked.push(chosen.track);
-    }
+    const allowed = matches.filter((m) => mayFollow(run, m.artistKey));
+    const chosen = drawWeighted(allowed, (m) => similarityWeight(m.score));
+    if (!chosen) break;
+    matches.splice(matches.indexOf(chosen), 1);
+    picked.push(chosen.track);
+    run = extended(run, chosen.artistKey);
   }
   return picked;
 }
@@ -289,7 +324,7 @@ export interface ResolveOptions {
   /**
    * The tracks this run is made of, newest first.
    *
-   * A run rather than a track, so one song Last.fm has never heard of cannot
+   * A run rather than a track, so one song ListenBrainz has never heard of cannot
    * end fifty that were going fine. The caller is responsible for the boundary:
    * choosing a song by hand starts a new run, and the pool must not reach back
    * across that — otherwise picking a Turkish song after two K-pop songs
@@ -306,8 +341,6 @@ export interface ResolveOptions {
    * than the station falling quiet with songs still on the list.
    */
   played: readonly string[];
-  /** Artists heard in the last few tracks, held back so runs do not cluster. */
-  excludeArtists: ReadonlySet<string>;
   /** Only true when Spotify is actually connected and able to play. */
   spotifyAvailable: boolean;
   /** Injected so this module does not depend on the Spotify client. */
@@ -356,44 +389,43 @@ function playedAt(played: readonly string[]): Map<string, number> {
  * gets, it costs real requests, and calling it directly is the only way to
  * check either without a live ListenBrainz token.
  *
- * **It never goes quiet because of its own rules.** It used to. The
- * one-track-per-artist spread was a hard `continue`, so once the recent-artist
- * memory covered every artist a narrow pool had, this returned nothing at all.
- * Its two siblings both relax instead — `findInLibrary` says so in as many
- * words, and `takeSpread` has a second pass — and this was the only path that
- * did not. Simulated, it stopped the station on about the third return to the
- * same song, which is exactly what was reported.
+ * It never goes quiet because of its own rules. What it finds is sorted
+ * rather than dropped: what passes outright, what is the song without its
+ * singing after a sung one, and what has been heard before. The last two are
+ * drawn on only when the first found nothing, and within what was heard the
+ * least recently played leads. The run limit (`MAX_ARTIST_RUN`) holds
+ * throughout: it is the one thing a fill does not give up to avoid silence.
  *
- * So the walk sorts what it finds into three buckets rather than dropping any
- * of it: what passes outright, what a repeated artist turned away, and what has
- * been heard before. The last two are drawn on only when the first comes up
- * short, in that order, and within the third the least recently played leads.
- *
- * One walk and one budget. The order candidates are tried in — unheard with a
- * free artist, then unheard with a busy one, then already heard — is what keeps
- * the searches spent on the answers most likely to be wanted.
+ * One walk and one budget, unheard candidates first, shuffled with similarity
+ * as the weight.
  */
 export async function resolveViaSpotify(
   candidates: SimilarTrack[],
   options: {
     /** Keys of what has played, oldest first. */
     played: readonly string[];
-    excludeArtists: ReadonlySet<string>;
+    /** The run the playing songs end on; see `MAX_ARTIST_RUN`. */
+    run?: ArtistRun;
+    /**
+     * The playing song is sung. A song without its singing then comes only
+     * when nothing sung was found; see `isInstrumental`.
+     */
+    sung?: boolean;
     searchSpotify: (query: string) => Promise<TrackMetadata[]>;
   },
   limit: number,
   /** The fill's purse. A fresh full one when nobody is sharing. */
   purse: SearchPurse = { left: SPOTIFY_SEARCH_BUDGET },
 ): Promise<TrackMetadata[]> {
-  const { played, excludeArtists, searchSpotify } = options;
+  const { played, searchSpotify } = options;
+  const sung = options.sung ?? false;
+  let run = options.run ?? NO_RUN;
 
   const heardAt = playedAt(played);
   const takenKeys = new Set<string>();
-  const takenArtists = new Set(excludeArtists);
 
   const weight = (c: SimilarTrack) => similarityWeight(c.matchScore);
   const unheard = (c: SimilarTrack) => !heardAt.has(matchKey(c.artist, c.title));
-  const artistFree = (c: SimilarTrack) => !excludeArtists.has(artistKey(c.artist));
 
   // Shuffled rather than sorted, which was an earlier repair: ordering by
   // similarity and walking down the list meant one song led to the same five
@@ -409,18 +441,13 @@ export async function resolveViaSpotify(
         (heardAt.get(matchKey(b.artist, b.title)) ?? 0),
     );
 
-  const attempts = [
-    ...weightedShuffle(fresh.filter(artistFree), weight),
-    ...weightedShuffle(fresh.filter((c) => !artistFree(c)), weight),
-    ...heard,
-  ];
+  const attempts = [...weightedShuffle(fresh, weight), ...heard];
 
   const picked: TrackMetadata[] = [];
-  /** Resolved, but its artist has already been used this fill. */
-  const repeatsAnArtist: TrackMetadata[] = [];
   /** Resolved, but heard before. Already in least-recently-played order. */
   const heardBefore: TrackMetadata[] = [];
-
+  /** Resolved, but the song without its singing, after a sung one. */
+  const wordless: TrackMetadata[] = [];
 
   /** Searches already spent on each artist, so none of them can take the lot. */
   const spentOn = new Map<string, number>();
@@ -432,6 +459,8 @@ export async function resolveViaSpotify(
     if (takenKeys.has(wanted)) continue;
 
     const artist = artistKey(candidate.artist);
+    // Not worth a search: whatever it finds could not come next.
+    if (picked.length === 0 && !mayFollow(run, artist)) continue;
     if ((spentOn.get(artist) ?? 0) >= SEARCHES_PER_ARTIST) continue;
     spentOn.set(artist, (spentOn.get(artist) ?? 0) + 1);
 
@@ -448,7 +477,10 @@ export async function resolveViaSpotify(
     // is, and the purse is what bounds that.
     let results: TrackMetadata[];
     try {
-      results = await searchSpotify(`track:${candidate.title} artist:${candidate.artist}`);
+      // After a sung song, the instrumental a suggestion names is asked for as
+      // the song itself; the sung version is preferred below.
+      const title = sung ? withoutInstrumental(candidate.title) : candidate.title;
+      results = await searchSpotify(`track:${title} artist:${candidate.artist}`);
     } catch (err) {
       log('warn', 'station', 'a search was refused', err);
       noteRefusal(purse, err);
@@ -457,35 +489,33 @@ export async function resolveViaSpotify(
 
     // Spotify's field search is fuzzy; take a result only if it really is the
     // song asked for, otherwise the station drifts somewhere unrelated.
-    const exact = results.find((track) => trackKey(track) === wanted);
+    // Both versions of a song share a key, so which one is taken is chosen.
+    const matches = results.filter((track) => trackKey(track) === wanted);
+    const exact = (sung ? matches.find((track) => !isInstrumental(track.title)) : undefined) ?? matches[0];
     if (!exact || takenKeys.has(trackKey(exact))) continue;
     takenKeys.add(trackKey(exact));
 
     if (heardAt.has(trackKey(exact))) {
       heardBefore.push(exact);
-    } else if (takenArtists.has(artistKey(exact.artist))) {
-      repeatsAnArtist.push(exact);
-    } else {
+    } else if (sung && isInstrumental(exact.title)) {
+      wordless.push(exact);
+    } else if (mayFollow(run, artistKey(exact.artist))) {
       picked.push(exact);
-      takenArtists.add(artistKey(exact.artist));
+      run = extended(run, artistKey(exact.artist));
     }
   }
 
-  // Only when the strict pass found **nothing at all**, and in order of what
-  // it costs to accept: another song by an artist just heard, then a song heard
-  // before. Either beats handing back nothing.
-  //
-  // Not merely when it came up short of the limit. Three good suggestions and
-  // two repeats is worse than three good suggestions — the artist spread is
-  // there to stop a run clustering, and it should yield only to silence. This
-  // is the same line `takeSpread` draws between its passes, and `findInLibrary`
-  // between its pools.
+  // Only when the first pass found **nothing at all**: the song without its
+  // singing, then a song heard before. Either beats handing back nothing; a
+  // fifth song in a row by one artist does not.
   if (picked.length > 0) return picked;
 
-  for (const spare of [repeatsAnArtist, heardBefore]) {
+  for (const spare of [wordless, heardBefore]) {
     for (const track of spare) {
       if (picked.length >= limit) return picked;
+      if (!mayFollow(run, artistKey(track.artist))) continue;
       picked.push(track);
+      run = extended(run, artistKey(track.artist));
     }
     if (picked.length > 0) return picked;
   }
@@ -575,27 +605,27 @@ async function deeperCandidatesFor(
   purse.left -= GENRE_LOOKUP_COST;
 
   const byGenre = await quietly('genre', () => options.tracksLikeArtist(seed.artist), purse);
+  // Said either way: an empty answer here is the station's last one, and it
+  // was silent, which made "no genre on Spotify" look like nothing had run.
+  log('info', 'station', `the genre tier found ${byGenre.length} tracks`);
   return byGenre.length > 0 ? { kind: 'tracks', tracks: byGenre } : NOTHING;
 }
 
 /**
- * Take tracks that are already playable, one per artist.
+ * Take tracks that are already playable.
  *
  * The short version of what `findInLibrary` and `resolveViaSpotify` each do,
- * for candidates that need no resolving. A second pass drops the one-per-artist
- * rule if the first came up empty-handed: these arrive from two artists at
- * most, and repeating one of them beats going silent — the same trade the
- * library path makes.
+ * for candidates that need no resolving: unheard first, in no particular
+ * order, then the least recently heard, the run limit holding throughout.
  */
-function takeSpread(
+function takePlayable(
   tracks: TrackMetadata[],
   played: readonly string[],
-  excludeArtists: ReadonlySet<string>,
+  run: ArtistRun,
   limit: number,
 ): TrackMetadata[] {
   const heardAt = playedAt(played);
   const takenKeys = new Set<string>();
-  const takenArtists = new Set(excludeArtists);
   const picked: TrackMetadata[] = [];
 
   // Uniform: these carry no similarity score of their own, only Spotify's idea
@@ -609,25 +639,16 @@ function takeSpread(
     .filter((t) => heardAt.has(trackKey(t)))
     .sort((a, b) => (heardAt.get(trackKey(a)) ?? 0) - (heardAt.get(trackKey(b)) ?? 0));
 
-  // Three passes, each giving up one rule: spread the artists, then repeat an
-  // artist, then repeat a song. Every one of them beats handing back nothing,
-  // and the order is what keeps the cheapest concession the first one made.
-  const passes: [TrackMetadata[], boolean][] = [
-    [unheard, true],
-    [unheard, false],
-    [heard, false],
-  ];
-
-  for (const [source, spreading] of passes) {
+  for (const source of [unheard, heard]) {
     for (const track of source) {
       if (picked.length >= limit) return picked;
       const key = trackKey(track);
-      if (takenKeys.has(key)) continue;
-      if (spreading && takenArtists.has(artistKey(track.artist))) continue;
+      const artist = artistKey(track.artist);
+      if (takenKeys.has(key) || !mayFollow(run, artist)) continue;
 
       picked.push(track);
       takenKeys.add(key);
-      takenArtists.add(artistKey(track.artist));
+      run = extended(run, artist);
     }
     if (picked.length > 0) return picked;
   }
@@ -641,13 +662,17 @@ async function pickFrom(
   limit: number,
   purse: SearchPurse,
 ): Promise<TrackMetadata[]> {
-  const { library, played, excludeArtists, spotifyAvailable, searchSpotify } = options;
+  const { library, played, spotifyAvailable, searchSpotify } = options;
+  // Whether the song playing now is sung; the newest seed is that song.
+  const sung = !isInstrumental(options.seeds[0]?.title ?? '');
+  // The run the playing songs end on. The seeds are the run, newest first.
+  const run = trailingRun(options.seeds.map((seed) => artistKey(seed.artist)));
 
   if (candidates.kind === 'tracks') {
-    return takeSpread(candidates.tracks, played, excludeArtists, limit);
+    return takePlayable(candidates.tracks, played, run, limit);
   }
 
-  const picked = findInLibrary(candidates.names, library, new Set(played), limit, excludeArtists);
+  const picked = findInLibrary(candidates.names, library, new Set(played), limit, run, sung);
   if (picked.length >= limit || !spotifyAvailable) return picked;
 
   // Top up whatever the library could not supply. This used to stop at a single
@@ -661,7 +686,9 @@ async function pickFrom(
         // What this fill has already taken counts as played for the rest of
         // it, and counts as the most recent thing there is.
         played: [...played, ...picked.map(trackKey)],
-        excludeArtists: new Set([...excludeArtists, ...picked.map((t) => artistKey(t.artist))]),
+        // The run carries on through what the library gave: those play first.
+        run: picked.reduce((sofar, t) => extended(sofar, artistKey(t.artist)), run),
+        sung,
         searchSpotify,
       },
       limit - picked.length,

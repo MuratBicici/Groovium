@@ -116,14 +116,12 @@ const SESSION_SAVE_DEBOUNCE_MS = 800;
 const STATION_MEMORY = 60;
 
 /**
- * How many recent artists are held back from the next suggestion.
+ * How many recent artists a radio holds back from its next song.
  *
- * Spreading artists inside one queue fill was not enough: the lookup that
- * refills it is seeded from the track that just played, whose own artist tops
- * what Last.fm returns, so the same band came straight back around. Three is
- * enough to break a run without starving a library where one band holds most
- * of the music — that case falls back to allowing repeats rather than going
- * silent.
+ * Radios only. Infinite play has one rule about artists, no more than four
+ * songs in a row by one (`MAX_ARTIST_RUN`), and reads it off the run's own
+ * seeds: holding the last three back sent a vocal HOYO-MiX song to somebody
+ * else's instrumental soundtrack every time.
  */
 const STATION_ARTIST_MEMORY = 3;
 
@@ -557,7 +555,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
    * here is what makes the answer ready before it is wanted, and Next wants it
    * just as much as an ending track does.
    *
-   * Done ahead of time on purpose: a Last.fm round trip plus a Spotify search
+   * Done ahead of time on purpose: a ListenBrainz round trip plus a Spotify search
    * started at the moment of silence would be audible as a gap, and under a
    * press it is felt as one.
    */
@@ -705,9 +703,6 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         // recent things there are: a refill must not hand back what is still
         // waiting to play, and it must not answer a song with itself.
         played: [...stationHistory, seedKey, ...stationQueue.map(trackKey)],
-        // The seed's own artist is included: it is the one most likely to come
-        // back, since its other tracks head the similarity list.
-        excludeArtists: new Set([...stationArtists, artistKey(currentTrack.artist)]),
         spotifyAvailable: await spotifyIsAuthenticated(),
         searchSpotify: searchTracks,
         tracksLikeArtist,
