@@ -4,6 +4,66 @@ Newest first. Each section is the text shown in the app when it offers that
 version, so it is written to be read there: plain prose, no markup, and the
 point of the release before the detail of it.
 
+## 1.6.0 — 2026-12-03
+
+Infinite play is back, with nothing to set up.
+
+On 1 December Last.fm stopped answering the free keys infinite play depended
+on, and since then infinite play, the radios and the genre shelves on the
+front page found nothing. They now find their music elsewhere: YouTube Music's
+radio, NetEase Cloud Music, ListenBrainz and Deezer, asked in turn, so one of
+them being unavailable does not stop the music. None of them needs a key, so
+there is nothing to set up: press ∞ and it plays.
+
+What follows a song is closer to it than before. After a sung song comes
+another sung song, and a song's own artist can follow it, up to four in a row.
+
+HIGHLIGHTS
+· Infinite play, radios and genre shelves work again, without Last.fm.
+· Nothing to set up: no key, no account.
+· Songs like the one playing, from YouTube Music, NetEase, ListenBrainz and Deezer.
+· After a sung song, another sung song.
+· Spotify no longer holds the music up for a minute after a busy moment.
+
+ALL CHANGES
+
+Infinite play
+· Last.fm began asking for a paid subscription on 1 December for everything
+  infinite play asked of it. It is no longer used anywhere, and the Last.fm
+  key is no longer read.
+· Songs like the one playing come from YouTube Music's radio first, then
+  NetEase Cloud Music, then ListenBrainz (its own listening data and the MLHD
+  dataset). For a song none of them knows, similar artists from Deezer and
+  ListenBrainz, then Spotify's genres. A source that fails is passed over.
+· From YouTube Music's radio, songs by the playing artist and the artists near
+  them are favoured over whatever is popular that week.
+· A song's own artist may follow it; no artist plays more than four times in
+  a row. The station used to hold back the last few artists, which sent a sung
+  song to somebody else's instrumental every time.
+· After a sung song, songs whose lyrics or title say they have no words come
+  only when nothing sung was found.
+· The first song a source did not know no longer stops the next ones from
+  being looked for for five minutes.
+· The Turkish capital İ and songs by several artists are recognised by name.
+· A soundtrack's "- From "The Film"" is no part of its name when it is looked
+  up, here and for lyrics.
+· A ListenBrainz user token is optional, in Settings › Connections, and helps
+  ListenBrainz recognise more songs. It is kept in Windows Credential Manager.
+
+Radios and the front page
+· Radios and the genre shelves need no key either.
+
+Spotify
+· Several requests refused at once no longer shut Spotify out for a minute,
+  and play, pause and next have a turn of their own.
+· No more than two requests of one kind go to Spotify at a time, so opening
+  the app no longer sends ten at once.
+· Whether a song is liked is asked once every few minutes, not twice a song.
+
+Privacy
+· PRIVACY.md says what each new source is sent: a song's title and artist,
+  nothing about you.
+
 ## 1.5.4 — 2026-12-01
 
 A taskbar preview that keeps up.

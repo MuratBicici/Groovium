@@ -13,6 +13,23 @@ sıkıştırılmış yan cümlelerle yazılıyor; Türkçede aynı yapı, yükle
 sonunda bekleyen bir cümle demek. Kısa cümle kurun, yüklemi geciktirmeyin,
 "siz" diye hitap edin — arayüzün tamamı öyle yapıyor.
 
+## 1.6.0 — 2026-12-03
+
+Sonsuz çalma geri döndü, hem de kurulumsuz.
+
+1 Aralık'ta Last.fm, sonsuz çalmanın kullandığı ücretsiz anahtarlara cevap
+vermeyi bıraktı. O günden beri sonsuz çalma, radyolar ve ana sayfadaki tür
+rafları bir şey bulamıyordu. Artık müziklerini başka yerlerden buluyorlar:
+YouTube Music radyosu, NetEase Cloud Music, ListenBrainz ve Deezer. Hepsine
+sırayla sorulur; biri kullanılamazsa müzik durmaz. Hiçbiri anahtar istemiyor.
+Kurulacak bir şey yok: ∞'ye basın, çalsın.
+
+Bir şarkının ardından gelen, ona eskisinden daha yakın. Sözlü bir şarkıdan
+sonra yine sözlü bir şarkı gelir. Bir sanatçı arka arkaya en fazla dört kez
+çalabilir.
+
+Spotify de artık yoğun bir anın ardından müziği bir dakika bekletmiyor.
+
 ## 1.5.4 — 2026-12-01
 
 Görev çubuğu önizlemesi artık bekletmiyor.
