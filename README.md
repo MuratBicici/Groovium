@@ -38,11 +38,11 @@
 
 ## The last track doesn't have to be the last.
 
-Turn on **Infinite play** and let something similar follow your collection. Suggestions use ListenBrainz, look in your own library first, and can reach into Spotify when connected.
+Turn on **Infinite play** and let something similar follow your collection. Suggestions look in your own library first and can reach into Spotify when connected.
 
 A familiar sound. Somewhere new to go.
 
-Requires a free ListenBrainz user token. [Set up Infinite play](#infinite-play).
+Nothing to set up. [How Infinite play works](#infinite-play).
 
 ## Make room for your music.
 
@@ -89,9 +89,9 @@ If the connection does not work, check that both APIs are selected, the redirect
 Save tracks to a Groovium playlist to keep them across restarts. Search results themselves are not saved.
 
 <a id="infinite-play"></a>
-### Set up Infinite play
+### Infinite play
 
-Press **∞** beside repeat and enter your [ListenBrainz user token](https://listenbrainz.org/settings/). Sign in to ListenBrainz with a free MusicBrainz account; the token is at the top of the settings page. Groovium only uses it to ask which songs are similar and never submits your listening.
+Press **∞** beside repeat. Suggestions come from YouTube Music's radio, NetEase Cloud Music, ListenBrainz and Deezer, asked in turn, so one of them being unavailable does not stop the music; none of them needs a key, and no listening is submitted anywhere. Optionally, add a [ListenBrainz user token](https://listenbrainz.org/settings/) in Settings › Connections to let ListenBrainz recognise more songs. See [PRIVACY.md](PRIVACY.md) for what each is sent.
 
 The switch controls automatic continuation after your collection ends. **Next** can request a suggestion at the end of the collection even when the switch is off. Repeat-all keeps the collection looping, so Infinite play does not take over. If no playable suggestion is available, playback can stop.
 
@@ -160,7 +160,7 @@ Implement `AudioProvider`, using `BaseProvider` for event handling, and register
 
 For UI work, use the narrow hooks in [`selectors.ts`](src/core/store/selectors.ts) and actions on `usePlayerStore`. Preserve the progress bar's drag guard, opt buttons out of window drag regions, and keep the volume knob's angle clamping and live store reads.
 
-Infinite play combines ListenBrainz similarity (its own listening data and the MLHD dataset), similar artists from Deezer and a Spotify genre fallback. It prioritises local matches and bounds Spotify searches. Recent listening informs selection; repetition avoidance can relax when the available catalogue is small. See [`station/`](src/core/station) for the selection logic.
+Infinite play asks for songs like the one playing from YouTube Music's radio, then NetEase, then ListenBrainz (its own listening data and the MLHD dataset); for songs none of them knows it goes to similar artists from Deezer and ListenBrainz, then a Spotify genre fallback. YouTube Music and NetEase are unofficial endpoints, so every source fails over to the next. It prioritises local matches and bounds Spotify searches. Recent listening informs selection; repetition avoidance can relax when the available catalogue is small. See [`station/`](src/core/station) for the selection logic.
 
 </details>
 

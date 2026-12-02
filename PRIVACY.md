@@ -35,12 +35,33 @@ by [Spotify's privacy policy](https://www.spotify.com/legal/privacy-policy/).
 
 Signing out stops all of it.
 
-### Last.fm — only after you enter an API key
+### Music like yours — only while infinite play, a radio or the genre shelves are on
 
-Infinite play is off until you give it a Last.fm API key. Once it is on, the
-artist and title of tracks you play are sent to `ws.audioscrobbler.com` to find
-similar songs. Nothing is scrobbled and no Last.fm account is involved. See
-[Last.fm's privacy policy](https://www.last.fm/legal/privacy).
+Infinite play is off until you press **∞**, a radio until you pick one, and the
+front page's genre shelves need Spotify connected. While one of them is finding
+music, the artist and title of the songs it starts from are sent to find songs
+like them, and for the shelves, the names of the artists you play most:
+
+- `music.youtube.com`, YouTube Music, for the songs its radio would play after
+  a song. Groovium uses the same addresses YouTube Music's own web page uses; it
+  is not a published API, and no Google account is involved. See
+  [Google's privacy policy](https://policies.google.com/privacy).
+- `music.163.com`, NetEase Cloud Music, a music service based in China, for its
+  similar songs when YouTube Music has nothing. The same kind of address as for
+  lyrics below, without an account. See
+  [NetEase Cloud Music](https://music.163.com).
+- `api.listenbrainz.org`, `labs.api.listenbrainz.org` and `musicbrainz.org`,
+  ListenBrainz's and MusicBrainz's open data, for similar songs and artists, an
+  artist's genres and a genre's songs. See the
+  [MetaBrainz privacy policy](https://metabrainz.org/privacy).
+- `api.deezer.com`, Deezer, for similar artists and their best-known songs. See
+  [Deezer's privacy policy](https://www.deezer.com/legal/personal-datas).
+
+Nothing about you goes with them, and nothing you listen to is submitted
+anywhere: these are questions about songs, not a record of your listening. A
+ListenBrainz user token is optional. If you add one (Settings › Connections), it
+goes with the requests to ListenBrainz that need it, and lets ListenBrainz
+recognise more songs; it is not used to submit anything.
 
 ### LRCLIB and NetEase — only while lyrics are on
 
@@ -94,10 +115,10 @@ does not check them and does not guarantee that they are correct.
 - **Settings, playlists, the library index, the last session, the window's
   position, and the Spotify songs' lyrics timings and the lyrics you chose for
   them**, in
-  `%APPDATA%\com.groovium.desktop`. The Spotify Client ID and the
-  Last.fm API key you entered are kept here too.
-- **Spotify's sign-in tokens**, in Windows Credential Manager rather than in a
-  file.
+  `%APPDATA%\com.groovium.desktop`. The Spotify Client ID you entered is
+  kept here too.
+- **Spotify's sign-in tokens, and the ListenBrainz token if you added one**,
+  in Windows Credential Manager rather than in a file.
 - **A copy of your Spotify playlists**, in
   `%LOCALAPPDATA%\com.groovium.desktop\spotify-cache.json`: the list of
   playlists you made, and the songs in the last twelve you opened or played,
@@ -110,10 +131,11 @@ does not check them and does not guarantee that they are correct.
   you searched for are removed from it before it is written.
 
 Uninstalling removes the app. Tick "Delete the application data" in the
-uninstaller to remove both folders above as well. Spotify's sign-in tokens are
-not in either folder and the uninstaller leaves them, so sign out of Spotify in
-Groovium before uninstalling — signing out deletes them from Credential
-Manager.
+uninstaller to remove both folders above as well. Spotify's sign-in tokens and
+the ListenBrainz token are not in either folder and the uninstaller leaves them,
+so sign out of Spotify and forget the ListenBrainz token (Settings ›
+Connections) in Groovium before uninstalling — that deletes them from
+Credential Manager.
 
 ## Questions
 

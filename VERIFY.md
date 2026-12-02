@@ -268,8 +268,9 @@ absolute path and honours `..`.
 `cargo audit`'s 18 warnings are unmaintained GTK crates, none of which appear in
 the Windows dependency graph, confirmed with `cargo tree --target` rather than
 assumed. The OAuth loopback binds `127.0.0.1`, checks `state` before reading
-anything else, and times out. Last.fm goes over HTTPS through
-`Url::parse_with_params`. No secret reaches any log line. The callback page
+anything else, and times out. The station's sources (YouTube Music, NetEase,
+ListenBrainz, MusicBrainz, Deezer) go over HTTPS, their parameters through
+`Url::parse_with_params` or a JSON body. No secret reaches any log line. The callback page
 escapes what it echoes. The asset protocol's static scope is empty on purpose
 and granted at runtime to one directory. No `innerHTML`, `eval` or
 `dangerouslySetInnerHTML` anywhere.

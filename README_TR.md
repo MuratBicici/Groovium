@@ -38,11 +38,11 @@
 
 ## Son parça, son olmak zorunda değil.
 
-**Sonsuz çalma** özelliğini aç. Koleksiyonun bittiğinde benzer bir parçayla devam et. Öneriler ListenBrainz'den gelir, önce kendi arşivinde aranır ve Spotify bağlıysa oradan da çalınabilir.
+**Sonsuz çalma** özelliğini aç. Koleksiyonun bittiğinde benzer bir parçayla devam et. Öneriler önce kendi arşivinde aranır, Spotify bağlıysa oradan da çalınabilir.
 
 Tanıdık bir tını. Keşfedilecek yeni bir yer.
 
-Ücretsiz bir ListenBrainz kullanıcı jetonu gerekir. [Sonsuz çalmayı ayarla](#infinite-play).
+Kurulacak bir şey yok. [Sonsuz çalma nasıl çalışır](#infinite-play).
 
 ## Müziğine yer aç.
 
@@ -89,9 +89,9 @@ Bağlantı kurulmazsa iki API'nin de seçili olduğunu, yönlendirme adresinin b
 Parçaları sonraki açılışlarda da bulmak için bir Groovium çalma listesine kaydet. Arama sonuçları kendiliğinden kaydedilmez.
 
 <a id="infinite-play"></a>
-### Sonsuz çalmayı ayarla
+### Sonsuz çalma
 
-Tekrar düğmesinin yanındaki **∞** düğmesine bas ve [ListenBrainz kullanıcı jetonunu](https://listenbrainz.org/settings/) gir. ListenBrainz'e ücretsiz bir MusicBrainz hesabıyla giriş yap; jeton ayarlar sayfasının en üstündedir. Groovium onu yalnızca hangi şarkıların benzer olduğunu sormak için kullanır, dinlediklerini hiçbir yere göndermez.
+Tekrar düğmesinin yanındaki **∞** düğmesine bas. Öneriler sırayla YouTube Music radyosundan, NetEase Cloud Music'ten, ListenBrainz'den ve Deezer'dan istenir; biri kullanılamazsa müzik durmaz. Hiçbiri anahtar istemez ve dinlediklerin hiçbir yere gönderilmez. İstersen Ayarlar › Bağlantılar'dan bir [ListenBrainz kullanıcı jetonu](https://listenbrainz.org/settings/) ekleyerek ListenBrainz'in daha çok şarkı tanımasını sağlayabilirsin. Hangisine ne gönderildiği [PRIVACY.md](PRIVACY.md) dosyasında yazar.
 
 Bu düğme, koleksiyon bittiğinde otomatik devam etmeyi belirler. **Sonraki** düğmesi, özellik kapalıyken de koleksiyon sonunda öneri isteyebilir. Tümünü tekrarla açıkken koleksiyon döngüde kalır ve sonsuz çalma devreye girmez. Çalınabilir bir öneri bulunamazsa oynatım durabilir.
 
@@ -160,7 +160,7 @@ Olay yönetimi için `BaseProvider` kullanarak `AudioProvider` sözleşmesini uy
 
 Arayüz geliştirmelerinde [`selectors.ts`](src/core/store/selectors.ts) içindeki dar kapsamlı hook'ları ve `usePlayerStore` eylemlerini kullan. İlerleme çubuğunun sürükleme korumasını koru, düğmeleri pencere sürükleme bölgelerinden çıkar ve ses düğmesinin açı sınırlarını ve güncel store okumalarını koru.
 
-Sonsuz çalma; ListenBrainz benzerlik verilerini (kendi dinleme verisi ve MLHD veri seti), Deezer'in benzer sanatçılarını, sanatçı sorgularını ve Spotify türlerine dayanan yedek aramayı birleştirir. Yerel eşleşmelere öncelik verir ve Spotify sorgularını sınırlar. Yakın dinleme geçmişi seçimi etkiler; katalog küçükse tekrarları önleme kuralları esneyebilir. Seçim mantığı [`station/`](src/core/station) altında bulunur.
+Sonsuz çalma, çalan şarkıya benzeyen şarkıları sırayla YouTube Music radyosundan, NetEase'ten ve ListenBrainz'den (kendi dinleme verisi ve MLHD veri seti) ister; hiçbirinin tanımadığı şarkılarda Deezer ve ListenBrainz'in benzer sanatçılarına, son olarak da Spotify türlerine dayanan yedek aramaya geçer. YouTube Music ve NetEase resmi olmayan uçlar olduğu için her kaynak bir sonrakine devreder. Yerel eşleşmelere öncelik verir ve Spotify sorgularını sınırlar. Yakın dinleme geçmişi seçimi etkiler; katalog küçükse tekrarları önleme kuralları esneyebilir. Seçim mantığı [`station/`](src/core/station) altında bulunur.
 
 </details>
 
