@@ -231,7 +231,6 @@ export const en = {
   'radio.onAir': 'Radio',
   'radio.leave': 'Leave the radio',
   'radio.offInRadio': 'Not while a radio is on',
-  'radio.needsKey': 'Radios find their songs through ListenBrainz. Add a ListenBrainz token in Settings, Connections.',
   'radio.needsSpotify': 'Radios play from Spotify. Connect Spotify first.',
   'radio.nothingFound': 'Nothing could be found for {name} radio just now.',
   'library.focus': 'Focus',
@@ -475,7 +474,6 @@ export const en = {
   'home.genre1': '{Genre} for you',
   'home.genre2': 'Today’s {genre}',
   'home.genresHeading': 'Picked for you',
-  'home.genresNeedKey': 'Shelves of the genres you play most come from ListenBrainz. Add a ListenBrainz token in Settings › Connections to see them here.',
   'home.liked': 'Liked',
   'home.likedSongs': 'Liked songs',
   'home.likedEmpty': 'Songs you like and albums you save on Spotify show up here.',
@@ -521,11 +519,11 @@ export const en = {
   // Infinite play setup
   'station.listEnded': 'The playlist has ended. Infinite play carries on with songs like it.',
   'station.albumEnded': 'The album has ended. Infinite play carries on with songs like it.',
-  'station.heading': 'Infinite play',
-  'station.dialog': 'Set up infinite play',
+  'station.heading': 'ListenBrainz',
+  'station.dialog': 'Connect ListenBrainz',
   'station.intro':
-    'Keeps the music going once a playlist ends, by finding a track similar to the one playing. Suggestions come from ListenBrainz and need a free user token.',
-  'station.optional': 'Entirely optional — everything else works without it.',
+    'Infinite play works without this. A free ListenBrainz user token lets ListenBrainz recognise more of the songs you play.',
+  'station.optional': 'Entirely optional. Nothing else changes without it.',
   'station.step1': 'Copy your user token',
   'station.tokenHow':
     'Sign in to ListenBrainz (a free MusicBrainz account does it) and open Settings. Your user token is at the top of the page.',
@@ -535,7 +533,7 @@ export const en = {
   'station.step2': 'Paste it here',
   'station.keyPlaceholder': 'User token',
   'station.footnote':
-    'The token is there straight away — nothing to approve, no app to register. Tracks already in your library are preferred, so the station usually costs nothing to keep running.',
+    'The token is there straight away — nothing to approve, no app to register.',
 
   // Settings
   'settings.close': 'Close settings',
@@ -651,9 +649,9 @@ export const en = {
     'You are signed out of Spotify and the Client ID you entered is deleted. To connect again you will need to enter the Client ID again. Your playlists on Spotify stay as they are.',
   'settings.forgetListenbrainzTitle': 'Forget the ListenBrainz token?',
   'settings.forgetListenbrainzBody':
-    'The ListenBrainz token you entered is deleted and infinite play turns off. To turn it on again you will need to enter the token again.',
+    'The ListenBrainz token you entered is deleted. Infinite play carries on without it.',
   'settings.spotifyHint': 'Search and play from Spotify.',
-  'settings.listenbrainzHint': 'Finds the next song for infinite play.',
+  'settings.listenbrainzHint': 'Optional. Helps infinite play recognise more songs.',
   // The pages Settings is divided into, the headings on their cards, and the
   // line under each page's name in the list.
   'settings.lights': 'Lights',

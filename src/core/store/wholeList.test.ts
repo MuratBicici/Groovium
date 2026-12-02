@@ -89,7 +89,7 @@ describe('a list put on whole', () => {
     await store().playList('spotify:crate', [A, B], false);
     await store().toggleStation();
     expect(store().station).toBe(false);
-    expect(await store().toggleStation()).toBe(true);
+    await store().toggleStation();
     expect(store().station).toBe(true);
   });
 

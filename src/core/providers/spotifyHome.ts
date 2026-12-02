@@ -1,7 +1,7 @@
 import type { TrackMetadata } from '@/core/types';
 import { account } from '@/core/security/spotifyAuth';
 import { artistCounts, heard, lastHeard, type Heard } from '@/core/listening/history';
-import { artistTags, hasToken, tagTracks, type SimilarTrack, type Tag } from '@/core/station/listenbrainz';
+import { artistTags, tagTracks, type SimilarTrack, type Tag } from '@/core/station/listenbrainz';
 import { artistKey, matchKey, trackKey } from '@/core/station';
 import { log } from '@/platform/log';
 import {
@@ -254,7 +254,7 @@ export interface GenreShelf {
 }
 
 /** Why there are no genre shelves, when there are none. */
-export type NoShelves = 'no-key' | 'nothing-yet' | null;
+export type NoShelves = 'nothing-yet' | null;
 
 export interface Saved {
   account: string | null;
@@ -467,9 +467,6 @@ async function make(now: number, asked: number): Promise<GenreAnswer> {
         keptTags[artist] = { at: now, value: answer.value };
         continue;
       }
-      // Without a key every artist fails the same way; asking the rest would
-      // only fail that many more times.
-      if (!(await hasToken().catch(() => false))) return { shelves: [], none: 'no-key' };
       log('warn', 'home', 'could not read an artist’s tags', answer.reason);
     }
   }

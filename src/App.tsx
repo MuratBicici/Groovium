@@ -161,7 +161,6 @@ export default function App() {
   const notice = useNotice((s) => s.message);
   const noticeKind = useNotice((s) => s.kind);
   const noticeAction = useNotice((s) => s.action);
-  const toggleStation = usePlayerStore((s) => s.toggleStation);
 
   const compact = useSettingsStore((s) => s.compact);
   const drawerOpen = useSettingsStore((s) => s.drawerOpen);
@@ -783,7 +782,7 @@ export default function App() {
         <div ref={progressRef}>
           <ProgressBar />
         </div>
-        <TransportControls onStationNeedsSetup={() => setStationSetup(true)} />
+        <TransportControls />
 
         <div
           ref={bottomRef}
@@ -899,11 +898,7 @@ export default function App() {
       <StationSetup
         open={stationSetup}
         onClose={() => setStationSetup(false)}
-        onConfigured={() => {
-          setStationSetup(false);
-          // The key exists now, so the press that opened this can take effect.
-          void toggleStation();
-        }}
+        onConfigured={() => setStationSetup(false)}
       />
 
       {/* Only ever rendered with something to say — `summary` being null is

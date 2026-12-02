@@ -14,13 +14,8 @@ import {
 import { LikeButton } from './LikeButton';
 import { useT } from '@/core/i18n';
 
-interface TransportControlsProps {
-  /** Raised when infinite play is switched on before a ListenBrainz token exists. */
-  onStationNeedsSetup: () => void;
-}
-
 /** Prev / play-pause / next, plus the shuffle, repeat and station toggles. */
-export function TransportControls({ onStationNeedsSetup }: TransportControlsProps) {
+export function TransportControls() {
   const t = useT();
   const playbackState = usePlaybackState();
   const currentTrack = useCurrentTrack();
@@ -52,10 +47,8 @@ export function TransportControls({ onStationNeedsSetup }: TransportControlsProp
   // is still coming up is a wait too — see `awaitingSound`.
   const isLoading = useAwaitingSound();
 
-  async function onStationClick() {
-    // False means there is no API key yet, which is a setup prompt rather than
-    // a failure — the sheet asks for one and switches the station on after.
-    if (!(await toggleStation())) onStationNeedsSetup();
+  function onStationClick() {
+    void toggleStation();
   }
 
   return (

@@ -221,7 +221,6 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'radio.onAir': 'Radyo',
   'radio.leave': 'Radyodan çık',
   'radio.offInRadio': 'Radyo açıkken kullanılamaz',
-  'radio.needsKey': 'Radyolar şarkılarını ListenBrainz üzerinden bulur. Ayarlar, Bağlantılar’dan bir ListenBrainz jetonu ekleyin.',
   'radio.needsSpotify': 'Radyolar Spotify’dan çalar. Önce Spotify’a bağlanın.',
   'radio.nothingFound': '{name} radyosu için şu an bir şey bulunamadı.',
   'library.focus': 'Odak',
@@ -460,7 +459,6 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'home.genre1': '{Genre} sevenlere',
   'home.genre2': 'Bugün için {genre}',
   'home.genresHeading': 'Sizin için seçilenler',
-  'home.genresNeedKey': 'En çok dinlediğiniz türlerin rafları ListenBrainz’den gelir. Burada görmek için Ayarlar › Bağlantılar’dan bir ListenBrainz jetonu ekleyin.',
   'home.liked': 'Beğenilenler',
   'home.likedSongs': 'Beğenilen şarkılar',
   'home.likedEmpty': 'Spotify’da beğendiğiniz şarkılar ve kaydettiğiniz albümler burada görünür.',
@@ -505,11 +503,11 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
 
   'station.listEnded': 'Çalma listesi bitti. Sonsuz çalma benzer şarkılarla devam ediyor.',
   'station.albumEnded': 'Albüm bitti. Sonsuz çalma benzer şarkılarla devam ediyor.',
-  'station.heading': 'Sonsuz çalma',
-  'station.dialog': 'Sonsuz çalmayı kur',
+  'station.heading': 'ListenBrainz',
+  'station.dialog': 'ListenBrainz’i bağla',
   'station.intro':
-    'Çalma listesi bittiğinde, o an çalan şarkıya benzeyen bir şarkı bulup müziği sürdürür. Öneriler ListenBrainz’den gelir ve ücretsiz bir kullanıcı jetonu gerektirir.',
-  'station.optional': 'Tamamen isteğe bağlı — geri kalan her şey onsuz da çalışır.',
+    'Sonsuz çalma bu olmadan da çalışır. Ücretsiz bir ListenBrainz kullanıcı jetonu, ListenBrainz’in çaldığınız şarkıların daha fazlasını tanımasını sağlar.',
+  'station.optional': 'Tamamen isteğe bağlı; onsuz da başka hiçbir şey değişmez.',
   'station.step1': 'Kullanıcı jetonunuzu kopyalayın',
   'station.tokenHow':
     'ListenBrainz’e giriş yapın (ücretsiz bir MusicBrainz hesabı yeter) ve Settings sayfasını açın. Kullanıcı jetonunuz (User token) sayfanın en üstündedir.',
@@ -519,7 +517,7 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
   'station.step2': 'Buraya yapıştırın',
   'station.keyPlaceholder': 'Kullanıcı jetonu',
   'station.footnote':
-    'Jeton hemen oradadır — onaylanacak bir şey, kaydedilecek bir uygulama yok. Kitaplığınızdaki şarkılar öncelikli seçilir, bu yüzden sonsuz çalma genellikle hiçbir maliyet çıkarmadan sürer.',
+    'Jeton hemen oradadır — onaylanacak bir şey, kaydedilecek bir uygulama yok.',
 
   'settings.close': 'Ayarları kapat',
   'settings.appearance': 'Görünüm',
@@ -631,9 +629,9 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
     'Spotify’dan çıkış yapılır ve girdiğiniz Client ID silinir. Yeniden bağlanmak için Client ID’yi tekrar girmeniz gerekir. Spotify’daki listeleriniz yerinde kalır.',
   'settings.forgetListenbrainzTitle': 'ListenBrainz jetonu unutulsun mu?',
   'settings.forgetListenbrainzBody':
-    'Girdiğiniz ListenBrainz jetonu silinir ve sonsuz çalma kapanır. Yeniden açmak için jetonu tekrar girmeniz gerekir.',
+    'Girdiğiniz ListenBrainz jetonu silinir. Sonsuz çalma onsuz devam eder.',
   'settings.spotifyHint': 'Spotify’dan arayıp çalın.',
-  'settings.listenbrainzHint': 'Sonsuz çalma için sonraki şarkıyı bulur.',
+  'settings.listenbrainzHint': 'İsteğe bağlı. Sonsuz çalmanın daha çok şarkı tanımasına yardım eder.',
   'settings.lights': 'Işıklar',
   'settings.general': 'Genel',
   'settings.window': 'Pencere',

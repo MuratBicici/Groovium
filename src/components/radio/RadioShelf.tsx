@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { pacer } from '@/core/utils/pace';
 import { RADIOS, radioArt, type Radio } from '@/core/radio';
 import { usePlayerStore, useIsPlaying, useRadio } from '@/core/store';
-import { tellNotice } from '@/core/notice';
 import { useT } from '@/core/i18n';
 import { prefersReducedMotion } from '@/core/utils/motion';
 import { useDiscFlight } from '@/components/player/DiscFlight';
@@ -204,7 +203,7 @@ export function RadioShelf() {
         m.centre = centring(index, RADIOS.length, width, m.x);
       }
       let flew = false;
-      const ok = await tuneRadio(radio.id, (first) => {
+      await tuneRadio(radio.id, (first) => {
         // Off the back of the card and onto the deck, with the song it found.
         if (disc) flyToPlatter(disc, first);
         flew = true;
@@ -219,12 +218,11 @@ export function RadioShelf() {
       if (flew && !prefersReducedMotion()) setTimeout(back, BACK_AFTER_FLIGHT_MS);
       else back();
       // Nothing came on: the row goes back to drifting, unless another radio is on.
-      if (!ok || usePlayerStore.getState().playback.id !== `radio:${radio.id}`) {
+      if (usePlayerStore.getState().playback.id !== `radio:${radio.id}`) {
         motion.current.still = usePlayerStore.getState().playback.id.startsWith('radio:');
       }
-      if (!ok) tellNotice(t('radio.needsKey'), 'info');
     },
-    [flyToPlatter, t, tuneRadio],
+    [flyToPlatter, tuneRadio],
   );
 
   return (

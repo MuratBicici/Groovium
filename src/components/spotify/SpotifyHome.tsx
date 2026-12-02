@@ -152,15 +152,6 @@ export function GenreShelves() {
   if (shown === undefined) return waited ? <ShelvesWaiting /> : null;
   if (failed(shown)) return null;
 
-  // The one reason worth saying: the rest of the page cannot hint that a key
-  // would bring these, and nobody would go looking for shelves they never saw.
-  if (shown.value.none === 'no-key') {
-    return (
-      <Shelf heading={t('home.genresHeading')}>
-        <p className="max-w-[420px] py-2 pl-0.5 text-meta leading-snug text-cream-400">{t('home.genresNeedKey')}</p>
-      </Shelf>
-    );
-  }
 
   return (
     <>

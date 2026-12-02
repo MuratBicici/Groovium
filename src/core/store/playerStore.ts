@@ -59,7 +59,6 @@ import {
 import {
   artistKey,
   forgetStationRest,
-  hasToken as hasStationToken,
   resolveNextTracks,
   trackKey,
 } from '@/core/station';
@@ -338,14 +337,14 @@ export interface PlayerActions {
   duck: (factor: number) => Promise<void>;
   cycleRepeat: () => void;
   toggleShuffle: () => void;
-  /** Resolves false when there is no ListenBrainz token yet, so the UI can ask for one. */
-  toggleStation: () => Promise<boolean>;
+  /** Infinite play on or off. Nothing to set up first: its sources need no key. */
+  toggleStation: () => Promise<void>;
   /**
    * Put a radio on: one of Groovium's stations, which plays its kind of music
    * until something else is put on. Which one is playing is read off the
-   * collection — see `radioOf`. Resolves false with no ListenBrainz token.
+   * collection — see `radioOf`.
    */
-  tuneRadio: (id: string, onFound?: (first: TrackMetadata) => void) => Promise<boolean>;
+  tuneRadio: (id: string, onFound?: (first: TrackMetadata) => void) => Promise<void>;
   /** Leave the radio. The song playing plays on, on its own. */
   leaveRadio: () => void;
   /** Sign out, and stop anything that was playing because of that account. */
@@ -1222,9 +1221,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
             muted: session.muted,
             repeat,
             shuffle: session.shuffle,
-            // Only restore it if the key is still there; a key cleared between
-            // runs would otherwise leave the button lit and doing nothing.
-            station: session.station === true && (await hasStationToken()),
+            station: session.station === true,
           });
         }
 
@@ -1614,12 +1611,8 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         // The queue stays: with the toggle off the machinery is unchanged, so
         // discarding it would only make the next press pay for a lookup again.
         set({ station: false });
-        return true;
+        return;
       }
-
-      // Turning it on needs a key. Report rather than throw, so the caller can
-      // open the setup sheet instead of showing an error.
-      if (!(await hasStationToken())) return false;
 
       // A run of fills that searched and found nothing leaves Spotify alone
       // for a while. Pressing this is somebody saying they want the station
@@ -1627,16 +1620,14 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       forgetStationRest();
       set({ station: true });
       void prefetchStationTrack();
-      return true;
     },
 
     async tuneRadio(id, onFound) {
       const radio = radioById(id);
-      if (!radio) return true;
-      if (!(await hasStationToken())) return false;
+      if (!radio) return;
       if (!(await spotifyIsAuthenticated())) {
         set({ error: say('radio.needsSpotify') });
-        return true;
+        return;
       }
       // Turned past before it answered: only the station asked for last comes on.
       const turn = ++radioTurn;
@@ -1655,11 +1646,11 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
       } finally {
         if (turn === radioTurn) set({ findingNext: false });
       }
-      if (turn !== radioTurn) return true;
+      if (turn !== radioTurn) return;
       const [first, ...rest] = found;
       if (!first) {
         set({ error: say('radio.nothingFound', { name: radio.name }) });
-        return true;
+        return;
       }
       // Told first, so a record can be sent to the deck before the deck has it.
       onFound?.(first);
@@ -1673,7 +1664,6 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         skipped: [],
       });
       await startTrack(0, true);
-      return true;
     },
 
     leaveRadio() {

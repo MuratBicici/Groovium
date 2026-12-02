@@ -11,12 +11,12 @@ interface StationSetupProps {
 }
 
 /**
- * One-time setup for infinite play.
+ * Connecting ListenBrainz, from Settings › Connections.
  *
- * A third per-installation key is not something to inflict on someone lightly,
- * so this deliberately appears at the moment it becomes relevant — the first
- * time the station button is pressed — rather than as another panel sitting in
- * the row waiting to be discovered.
+ * Optional. Infinite play works without it: its sources need no key. It used
+ * to open on the first press of the station button, when a Last.fm key was
+ * the only way the station could work; now a token only lets ListenBrainz
+ * recognise more songs, which is not worth stopping anyone's first press for.
  *
  * It is far lighter than the Spotify setup: no redirect URI, no app to
  * register. A ListenBrainz user token is on the settings page the moment
