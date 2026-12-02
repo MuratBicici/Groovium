@@ -23,10 +23,26 @@ function mark(uri: string, on: boolean): void {
   useLikes.setState((state) => ({ saved: { ...state.saved, [uri]: on } }));
 }
 
+/** When each was last asked about, so the same question is not asked twice at once. */
+const askedAt = new Map<string, number>();
+
+/**
+ * How long an answer stands before it is asked again.
+ *
+ * The heart on the deck and the one under the taskbar preview both ask when a
+ * song starts, and skipping through songs asked twice a song: enough, with the
+ * home shelves, to have Spotify refuse the whole of `/me` for a minute. A
+ * change made here updates the answer at once, so only a change made in
+ * Spotify itself waits this long to show.
+ */
+const LIKED_KEPT_MS = 5 * 60_000;
+
 /** Ask Spotify whether these are in the library. Quietly: nothing is said if it cannot answer. */
 export async function learnLiked(uris: readonly string[]): Promise<void> {
-  const asked = uris.filter(isSpotify);
+  const now = Date.now();
+  const asked = uris.filter(isSpotify).filter((uri) => now - (askedAt.get(uri) ?? -Infinity) > LIKED_KEPT_MS);
   if (asked.length === 0) return;
+  for (const uri of asked) askedAt.set(uri, now);
   try {
     const answers = await inLibrary(asked);
     useLikes.setState((state) => {
@@ -37,6 +53,8 @@ export async function learnLiked(uris: readonly string[]): Promise<void> {
       return { saved };
     });
   } catch (err) {
+    // Not answered, so not known: the next look may ask again.
+    for (const uri of asked) askedAt.delete(uri);
     log('info', 'likes', 'could not ask whether these are saved', err);
   }
 }

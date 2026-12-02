@@ -207,6 +207,35 @@ describe('when Spotify says slow down', () => {
     answers = { search: 429, me: 200 };
   });
 
+  it('takes refusals that arrive together as one, not as one each', async () => {
+    // Several requests in flight came back 429 in the same second, and each
+    // doubled the wait: one refused moment shut the gate for 1, 2, 4… and
+    // finally 60 seconds — with the player behind it.
+    const { request } = await freshApi();
+    stubFetch([answer(429)]);
+    const secondsIn = (err: unknown) => Number(/(\d+)\s*s/.exec(String(err))?.[1]);
+
+    const together = ['/me/library/contains?a', '/me/library/contains?b', '/me/top/tracks', '/me/tracks'].map(
+      (path) => request(path).catch((e: unknown) => e),
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    await Promise.all(together);
+
+    // Their retries were refused too, which is one more refusal, not four:
+    // two seconds, as for a single request refused twice.
+    expect(secondsIn(await request('/me/tracks?x').catch((e: unknown) => e))).toBeLessThanOrEqual(2);
+  });
+
+  it('keeps the player out of a gate the rest of `/me` shut', async () => {
+    // Asking whether songs were liked shut `/me`, and play, pause and next
+    // waited behind it.
+    const { request } = await freshApi();
+    stubFetch([answer(429, { 'Retry-After': '60' }), answer(200, {}, '{"ok":true}')]);
+
+    await expect(request('/me/library/contains?uris=x')).rejects.toThrow();
+    expect(await request('/me/player/play')).toEqual({ ok: true });
+  });
+
   it('treats a refusal with no Retry-After as a second, not as permission', async () => {
     // A missing header is not "carry straight on"; without a floor the gate
     // would open immediately and the hammering would carry on as before.

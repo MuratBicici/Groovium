@@ -46,6 +46,25 @@ describe('liking from Groovium', () => {
     expect(useLikes.getState().saved).toEqual({ [SONG]: true, [ALBUM]: false });
   });
 
+  it('asks about a song once, however many hearts want to know', async () => {
+    // The deck's heart and the taskbar's both ask when a song starts; asked
+    // twice a song, skipping had Spotify refuse all of `/me` for a minute.
+    const song = 'spotify:track:once';
+    api.inLibrary.mockClear();
+    await Promise.all([learnLiked([song]), learnLiked([song])]);
+    await learnLiked([song]);
+    expect(api.inLibrary).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again after a question that was not answered', async () => {
+    const song = 'spotify:track:refused';
+    api.inLibrary.mockClear();
+    api.inLibrary.mockRejectedValueOnce(new Error('429'));
+    await learnLiked([song]);
+    await learnLiked([song]);
+    expect(api.inLibrary).toHaveBeenCalledTimes(2);
+  });
+
   it('likes at once, tells Spotify, and says so', async () => {
     const done = setLiked(SONG, true, 'song');
     await done;

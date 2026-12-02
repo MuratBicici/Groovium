@@ -147,9 +147,15 @@ export const GATE_CAP_MS = 5 * 60_000;
  * Coarse on purpose — Spotify does not publish the shape of this, and the only
  * thing the measurement established is that search is metered apart from the
  * rest.
+ *
+ * Except the player. Playing, pausing and skipping are under `/me` too, and a
+ * gate shut by asking whether songs were liked held up the music for a minute.
+ * If Spotify meters them together the player finds out with one request of its
+ * own, which is a better trade than the music waiting on a heart.
  */
 function family(path: string): string {
-  return path.replace(/^\//, '').split(/[/?]/)[0] ?? '';
+  const [first = '', second = ''] = path.replace(/^\//, '').split(/[/?]/);
+  return first === 'me' && second === 'player' ? 'me/player' : first;
 }
 
 function gateFor(path: string): { until: number; blindWait: number } {
@@ -196,12 +202,18 @@ export class SpotifyError extends Error {
  * enough to be capped is far longer than the few seconds an inline retry is
  * ever worth.
  */
-function retryAfterMs(response: Response, gate: { blindWait: number }): number {
+function retryAfterMs(response: Response, gate: { until: number; blindWait: number }): number {
   const after = Number(response.headers.get('Retry-After'));
   if (Number.isFinite(after) && after > 0) {
     gate.blindWait = BLIND_WAIT_MS;
     return Math.min(after * 1000, GATE_CAP_MS);
   }
+  // Already shut by another answer from the same moment: the same refusal,
+  // not a second one. Requests in flight together each came back 429 and each
+  // doubled the wait, so one refused moment shut the gate for 1, 2, 4… and
+  // finally 60 seconds within the same second — and with it the player.
+  const left = gate.until - Date.now();
+  if (left > 0) return left;
   const wait = gate.blindWait;
   gate.blindWait = Math.min(gate.blindWait * 2, BLIND_WAIT_CAP_MS);
   return wait;
@@ -329,12 +341,17 @@ async function perform<T>(path: string, init?: RequestInit): Promise<T | null> {
   if (response.status === 429) {
     const waitMs = retryAfterMs(response, gate);
     gate.until = Date.now() + waitMs;
+    // What Spotify said, as well as that it refused: "slow down" for a moment
+    // and a quota spent for the day are both 429, and without a Retry-After
+    // only the body tells them apart. A copy, since the error path below may
+    // read the answer itself.
+    const said = spotifyMessage(await within(control, () => response.clone().text()).catch(() => ''));
     // The family rather than the path. The path of a search is what somebody
     // searched for, and the family is all that says which gate shut.
     log(
       'warn',
       'spotify',
-      `429 on ${family(path)}; Retry-After ${response.headers.get('Retry-After') ?? 'absent'}, gate shut for ${Math.round(waitMs / 1000)}s`,
+      `429 on ${family(path)}; Retry-After ${response.headers.get('Retry-After') ?? 'absent'}, gate shut for ${Math.round(waitMs / 1000)}s${said ? ` — ${said}` : ''}`,
     );
     if (waitMs <= MAX_RETRY_AFTER_MS) {
       await new Promise((resolve) => setTimeout(resolve, waitMs));
