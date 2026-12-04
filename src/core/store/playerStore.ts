@@ -858,7 +858,14 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     // A track ending a moment after the user clicked a different one arrives
     // here with the *outgoing* track's id, while the store has already moved
     // on. Acting on it advanced past the song that was just chosen.
-    if (trackId !== null && currentTrack !== null && trackId !== currentTrack.id) return;
+    if (trackId !== null && currentTrack !== null && trackId !== currentTrack.id) {
+      // Said, because when it is wrong the music stops here without a word.
+      log('info', 'playback', 'an end for a song no longer on the deck was let go', {
+        ended: trackId,
+        onDeck: currentTrack.id,
+      });
+      return;
+    }
 
     if (repeat === 'one' && playback.index >= 0) {
       if (interjecting && currentTrack) await startQueued(currentTrack);
@@ -905,6 +912,11 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
     }
 
     set({ playbackState: 'IDLE', positionMs: 0 });
+    log('info', 'playback', 'nothing to play after the song; stopping', {
+      station: get().station,
+      next: nextIndex,
+      queued: get().stationQueue.length,
+    });
     // A radio that stops has failed at the one thing it is, and says why.
     const stopped = radioOf(get().playback.id);
     if (stopped) set({ error: say('radio.nothingFound', { name: stopped.name }) });
@@ -928,7 +940,12 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         set({ error: event.error });
         break;
       case 'ended':
-        void handleTrackEnded(event.trackId);
+        // Nothing else waits on this, so a failure in it was lost entirely —
+        // and with it the next song.
+        handleTrackEnded(event.trackId).catch((err: unknown) => {
+          log('error', 'playback', 'moving on after the song failed', err);
+          set({ error: errorText(err) });
+        });
         break;
     }
   }
