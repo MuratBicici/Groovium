@@ -676,7 +676,11 @@ export class SpotifyProvider extends BaseProvider {
     // is the whole of the evidence for whether a track finished, and this line
     // is the difference between having it and reading back the zero that is
     // being asked about.
-    const wasAt = this.positionMs;
+    // Brought up to now first. The clock moves on a timer, and a window out of
+    // sight has its timers slowed — once a second, once a minute — so the last
+    // tick can be that far behind the music, and a song that had played to
+    // its end read as one stopped short of it.
+    const wasAt = this.ticker ? Math.min(this.positionMs + (performance.now() - this.lastTickAt), this.durationMs) : this.positionMs;
     this.durationMs = state.duration;
     this.positionMs = state.position;
     // While the sound is out, the player's word is only taken when it is
@@ -730,7 +734,7 @@ export class SpotifyProvider extends BaseProvider {
       // reachable is the honest question but it can be a second out of date,
       // and the reset can arrive first. Where the clock had got to cannot be
       // out of date: a track that ended was at its end.
-      const ended = finishedHere({
+      const seen = {
         playing: wasPlaying,
         starved: wasStarved,
         position: state.position,
@@ -740,8 +744,22 @@ export class SpotifyProvider extends BaseProvider {
         grace: ENDING_GRACE_MS,
         stalled: this.stalled,
         reachable: this.reachable,
-      });
+      };
+      const ended = finishedHere(seen);
+      // Paused at zero from playing, and not taken as the end: either the
+      // network went, or one of the guards above was wrong about a song that
+      // did finish — and the music stopped with nothing in the log to say
+      // which. Said with what was weighed, so the next one can be told apart.
+      if (!ended && (wasPlaying || wasStarved) && state.position === 0) {
+        log('warn', 'playback', 'stopped at the start, not taken as the song ending', {
+          ...seen,
+          clockAt: Math.round(wasAt),
+          playerAt: Math.round(playerWasAt),
+          sameSong,
+        });
+      }
       if (ended) {
+        log('info', 'playback', 'the song ended');
         if (wasStarved) log('info', 'playback', 'the song ended while its sound was out');
         this.setState('IDLE');
         // From the player's own state, not from `this.currentTrack` — which
@@ -1245,7 +1263,12 @@ export class SpotifyProvider extends BaseProvider {
     // song while this separate request misses its deadline, and acting on one
     // miss stopped music that was playing — see `outOfReach`. Spotify refusing
     // to say is not the network at all, and changes nothing.
-    this.reachable = playback.answered;
+    // Reachable is about the route, not the answer. A refusal — a 429 while
+    // Spotify is rationing requests, a 503 — came back over a working
+    // connection, and taking it as no route told the end of the song it was
+    // an outage: the track stopped at its end and nothing followed it, for as
+    // long as Spotify kept refusing.
+    this.reachable = playback.answered || playback.reachable;
     if (!playback.answered) {
       this.alert = true;
       if (playback.reachable) {
