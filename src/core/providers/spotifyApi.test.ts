@@ -695,9 +695,114 @@ describe('albums in the search box', () => {
   it('ask nothing for a search of nothing', async () => {
     const { searchCatalogue } = await freshApi();
     stubFetch([answer(200, {}, '{}')]);
-    await expect(searchCatalogue('  ')).resolves.toEqual({ tracks: [], albums: [] });
+    await expect(searchCatalogue('  ')).resolves.toEqual({ tracks: [], albums: [], artists: [] });
     expect(calls).toHaveLength(0);
   });
+
+  it('come with artists, in the same request, each with the id their page opens by', async () => {
+    const { searchCatalogue } = await freshApi();
+    stubFetch([
+      answer(
+        200,
+        {},
+        JSON.stringify({
+          tracks: { items: [track('spotify:track:one')] },
+          albums: { items: [album('al1', { artists: [{ id: 'va', name: 'The Velvet Almanac' }] })] },
+          artists: {
+            items: [
+              { id: 'va', name: 'The Velvet Almanac', genres: ['shoegaze'], images: [{ url: 'face', width: 320 }] },
+              null,
+              { id: 'w', name: 'Wren' },
+            ],
+          },
+        }),
+      ),
+    ]);
+    const found = await searchCatalogue('velvet');
+    expect(calls[0]).toContain('type=track%2Calbum%2Cartist');
+    expect(found.artists).toEqual([
+      { id: 'va', name: 'The Velvet Almanac', genres: ['shoegaze'], photo: 'face' },
+      { id: 'w', name: 'Wren', genres: [] },
+    ]);
+    expect(found.albums[0]?.artists).toEqual([{ id: 'va', name: 'The Velvet Almanac' }]);
+    expect(found.tracks[0]?.artists).toEqual([{ id: 'a', name: 'Wren' }]);
+  });
+});
+
+describe("an artist's page", () => {
+  const record = (id: string, group: string) => ({
+    id,
+    name: id,
+    artists: [{ id: 'w', name: 'Wren' }],
+    album_group: group,
+    album_type: group === 'single' ? 'single' : 'album',
+  });
+  const song = (uri: string, artist = 'w') => ({
+    uri,
+    name: uri,
+    duration_ms: 1,
+    artists: [{ id: artist, name: artist === 'w' ? 'Wren' : 'Somebody' }],
+  });
+
+  it('asks for an artist by their id', async () => {
+    const { artistById } = await freshApi();
+    stubFetch([answer(200, {}, JSON.stringify({ id: 'w', name: 'Wren', images: [{ url: 'p', width: 640 }] }))]);
+    await expect(artistById('w')).resolves.toEqual({ id: 'w', name: 'Wren', genres: [], photo: 'p' });
+    expect(calls[0]).toContain('/artists/w');
+  });
+
+  it('finds an artist named but not identified by the name itself, not the first offered', async () => {
+    const { artistNamed } = await freshApi();
+    stubFetch([
+      answer(200, {}, JSON.stringify({ artists: { items: [{ id: 'x', name: 'Wrennie' }, { id: 'w', name: 'wren' }] } })),
+    ]);
+    await expect(artistNamed('Wren')).resolves.toMatchObject({ id: 'w' });
+  });
+
+  it('pages through their own records, telling the singles from the albums', async () => {
+    const { artistReleases } = await freshApi();
+    stubFetch([
+      answer(200, {}, JSON.stringify({ items: [record('a1', 'album'), null, record('s1', 'single')], next: 'more' })),
+      answer(200, {}, JSON.stringify({ items: [record('s2', 'single')], next: null })),
+    ]);
+    const records = await artistReleases('w');
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain('include_groups=album%2Csingle');
+    expect(calls[1]).toContain('offset=10');
+    expect(records.map((r) => [r.id, r.kind])).toEqual([
+      ['a1', 'album'],
+      ['s1', 'single'],
+      ['s2', 'single'],
+    ]);
+  });
+
+  it("keeps only the artist's own songs from searching their name", async () => {
+    const { songsByArtist } = await freshApi();
+    const full = Array.from({ length: 10 }, (_, i) => song(`spotify:track:${i}`, i === 3 ? 'other' : 'w'));
+    stubFetch([
+      answer(200, {}, JSON.stringify({ tracks: { items: full } })),
+      answer(200, {}, JSON.stringify({ tracks: { items: [song('spotify:track:last')] } })),
+    ]);
+    const songs = await songsByArtist({ id: 'w', name: 'Wren "the" Bird' });
+    expect(calls).toHaveLength(2);
+    expect(new URL(calls[0] ?? '').searchParams.get('q')).toBe('artist:"Wren the Bird"');
+    expect(songs.map((s) => s.id)).not.toContain('spotify:track:3');
+    expect(songs).toHaveLength(10);
+  });
+});
+
+describe('whose records go on which shelf', () => {
+  it('reads the group an artist was asked about before the type', async () => {
+    const { releaseKind } = await freshApi();
+    expect(releaseKind({ album_group: 'single', album_type: 'album' })).toBe('single');
+    expect(releaseKind({ album_type: 'single' })).toBe('single');
+    expect(releaseKind({ album_type: 'compilation' })).toBe('album');
+    expect(releaseKind({})).toBe('album');
+  });
+});
+
+describe('albums opened from the search', () => {
+  const track = (uri: string, more: object = {}) => ({ uri, name: 'Song', duration_ms: 1, artists: [{ id: 'a', name: 'Wren' }], ...more });
 
   it("open to their songs, carrying the album's name and cover, and saying which will not play", async () => {
     const { albumTracks } = await freshApi();

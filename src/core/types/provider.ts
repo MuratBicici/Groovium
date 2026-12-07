@@ -23,6 +23,12 @@ export interface TrackMetadata {
    * the album it came from, for the shelf of albums played most.
    */
   albumId?: string;
+  /**
+   * Who made it, each with the Spotify id their page opens by, for a Spotify
+   * song. `artist` is these names joined; songs kept from before this was
+   * carried have only that, and their artist is then found by name.
+   */
+  artists?: { id: string; name: string }[];
   source: SourceType;
   /**
    * Why Spotify will not play this song here, when it said so: asked with the

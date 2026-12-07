@@ -543,6 +543,8 @@ export function toTrackMetadata(track: ApiTrack): TrackMetadata {
   };
   if (cover) metadata.coverArtUrl = cover;
   if (track.album?.id) metadata.albumId = track.album.id;
+  const artists = byId(track.artists);
+  if (artists.length > 0) metadata.artists = artists;
   if (track.is_playable === false) metadata.unplayable = restriction(track);
   return metadata;
 }
@@ -588,15 +590,35 @@ export interface SpotifyAlbum {
   year?: string;
   coverArtUrl?: string;
   trackCount: number;
+  /** Who made it, each with the id their page is opened by. */
+  artists?: ArtistRef[];
+  /** On an artist's page: which of their shelves it goes on. */
+  kind?: 'album' | 'single';
 }
 
 export interface ApiAlbum {
   id: string;
   name: string;
-  artists: { name: string }[];
+  artists: { id?: string; name: string }[];
   images?: ApiImage[];
   release_date?: string;
   total_tracks?: number;
+  /** `album`, `single` or `compilation`. */
+  album_type?: string;
+  /** Asked from an artist: how the album stands to them — their own, or one they appear on. */
+  album_group?: string;
+}
+
+/** An artist as a song or an album names them: enough to open their page by. */
+export interface ArtistRef {
+  /** Spotify's id. Absent where only the name is known, and then the name is searched. */
+  id?: string;
+  name: string;
+}
+
+/** The artists of something, those with an id. */
+function byId(artists: readonly { id?: string; name: string }[]): { id: string; name: string }[] {
+  return artists.filter((a): a is { id: string; name: string } => !!a.id && !!a.name).map((a) => ({ id: a.id, name: a.name }));
 }
 
 /** Map a Spotify album onto what the search shows. */
@@ -611,28 +633,38 @@ export function toAlbum(album: ApiAlbum): SpotifyAlbum {
   if (year) found.year = year;
   const cover = pickCover(album.images);
   if (cover) found.coverArtUrl = cover;
+  const artists = byId(album.artists);
+  if (artists.length > 0) found.artists = artists;
   return found;
 }
 
 interface CatalogueResponse extends SearchResponse {
   albums?: { items: (ApiAlbum | null)[] };
+  artists?: { items: (ApiArtist | null)[] };
+}
+
+/** What a search finds. */
+export interface Catalogue {
+  tracks: TrackMetadata[];
+  albums: SpotifyAlbum[];
+  artists: SpotifyArtist[];
 }
 
 /**
- * Songs and albums for the search box, in one request.
+ * Songs, albums and artists for the search box, in one request.
  *
- * One rather than two because `/search` is the quota this app runs out of:
- * asking for both kinds at once costs what asking for songs alone did. The
+ * One rather than three because `/search` is the quota this app runs out of:
+ * asking for every kind at once costs what asking for songs alone did. The
  * station keeps using `searchTracks`, whose answers are a different request
  * and remembered apart.
  */
-export async function searchCatalogue(query: string): Promise<{ tracks: TrackMetadata[]; albums: SpotifyAlbum[] }> {
+export async function searchCatalogue(query: string): Promise<Catalogue> {
   const trimmed = query.trim();
-  if (!trimmed) return { tracks: [], albums: [] };
+  if (!trimmed) return { tracks: [], albums: [], artists: [] };
 
   const params = new URLSearchParams({
     q: trimmed,
-    type: 'track,album',
+    type: 'track,album,artist',
     limit: String(SEARCH_LIMIT),
     market: HERE,
   });
@@ -644,6 +676,9 @@ export async function searchCatalogue(query: string): Promise<{ tracks: TrackMet
     albums: (data?.albums?.items ?? [])
       .filter((album): album is ApiAlbum => album !== null && !!album.id)
       .map(toAlbum),
+    artists: (data?.artists?.items ?? [])
+      .filter((artist): artist is ApiArtist => artist !== null && !!artist.id)
+      .map(toArtist),
   };
 }
 
@@ -685,6 +720,115 @@ interface ApiArtist {
   name: string;
   /** Spotify's own labels. Plenty of artists carry none. */
   genres?: string[];
+  images?: ApiImage[];
+}
+
+// --- Artists ----------------------------------------------------------------
+
+/** An artist, as their page shows them. */
+export interface SpotifyArtist {
+  id: string;
+  name: string;
+  /** Their picture, big enough for the middle of their page. */
+  photo?: string;
+  /** Spotify's labels for them, which for most artists it no longer gives. */
+  genres: string[];
+}
+
+export function toArtist(artist: ApiArtist): SpotifyArtist {
+  const found: SpotifyArtist = { id: artist.id, name: artist.name, genres: artist.genres ?? [] };
+  const photo = pickCover(artist.images);
+  if (photo) found.photo = photo;
+  return found;
+}
+
+/** One artist, by their id. */
+export async function artistById(id: string): Promise<SpotifyArtist | null> {
+  const data = await request<ApiArtist>(`/artists/${encodeURIComponent(id)}`);
+  return data?.id ? toArtist(data) : null;
+}
+
+/**
+ * The artist of this name, for a song that names them without an id — one
+ * kept from before songs carried them.
+ *
+ * The one whose name is this name, rather than the first Spotify offers: a
+ * search for a name finds people with longer names that begin with it.
+ */
+export async function artistNamed(name: string): Promise<SpotifyArtist | null> {
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  const found = await searchArtists(trimmed, SEARCH_LIMIT);
+  const same = (a: ApiArtist) => a.name.trim().toLocaleLowerCase() === trimmed.toLocaleLowerCase();
+  const artist = found.find(same) ?? found[0];
+  return artist ? toArtist(artist) : null;
+}
+
+/** How many pages of an artist's records are asked for, at most. */
+const RELEASE_PAGES = 3;
+
+/**
+ * An artist's own records — albums and singles, newest first — and not the
+ * ones they only appear on.
+ *
+ * A page at a time, at most `RELEASE_PAGES` of them, because Spotify gives a
+ * Development Mode app ten to a page. That is thirty records, which is the
+ * whole of nearly everyone; somebody with more has their most recent thirty.
+ */
+export async function artistReleases(id: string): Promise<SpotifyAlbum[]> {
+  const found: ApiAlbum[] = [];
+  for (let page = 0; page < RELEASE_PAGES; page += 1) {
+    const params = new URLSearchParams({
+      include_groups: 'album,single',
+      market: HERE,
+      limit: String(SEARCH_LIMIT),
+      offset: String(page * SEARCH_LIMIT),
+    });
+    const data = await request<{ items?: (ApiAlbum | null)[]; next?: string | null }>(
+      `/artists/${encodeURIComponent(id)}/albums?${params}`,
+    );
+    found.push(...(data?.items ?? []).filter((album): album is ApiAlbum => album !== null && !!album.id));
+    if (!data?.next) break;
+  }
+  return found.map((album) => ({ ...toAlbum(album), kind: releaseKind(album) }));
+}
+
+/** Whether a record is an album or a single, as its artist's page shelves it. */
+export function releaseKind(album: Pick<ApiAlbum, 'album_type' | 'album_group'>): 'album' | 'single' {
+  return (album.album_group ?? album.album_type) === 'single' ? 'single' : 'album';
+}
+
+/** How many pages of an artist's songs their page searches. */
+const SONG_PAGES = 2;
+
+/**
+ * An artist's songs, as many as two searches find.
+ *
+ * Their page's list of popular songs is built from these: Spotify no longer
+ * says which of an artist's songs are played most (see `tracksByArtist`), so
+ * the songs come from here and the order from elsewhere. Two pages, because
+ * one is ten songs and the most played of them are not always among the ten
+ * the search thinks most relevant.
+ *
+ * Kept whether or not they play here: the page says which do not, as the
+ * search does.
+ */
+export async function songsByArtist(artist: { id: string; name: string }): Promise<TrackMetadata[]> {
+  const songs: TrackMetadata[] = [];
+  for (let page = 0; page < SONG_PAGES; page += 1) {
+    const params = new URLSearchParams({
+      q: `artist:"${artist.name.replace(/"/g, '')}"`,
+      type: 'track',
+      limit: String(SEARCH_LIMIT),
+      offset: String(page * SEARCH_LIMIT),
+      market: HERE,
+    });
+    const data = await request<SearchResponse>(`/search?${params}`);
+    const items = (data?.tracks?.items ?? []).filter((track): track is ApiTrack => track !== null && !!track.uri);
+    songs.push(...items.filter((track) => track.artists.some((a) => a.id === artist.id)).map(toTrackMetadata));
+    if (items.length < SEARCH_LIMIT) break;
+  }
+  return songs;
 }
 
 interface ArtistSearchResponse {
