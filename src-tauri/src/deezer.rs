@@ -128,17 +128,40 @@ fn place_score(place: usize) -> f64 {
 async fn top_tracks(artist: u64) -> Result<Vec<String>, String> {
     let limit = (TOP_TRACKS_LIMIT * 2).to_string();
     let tracks: Vec<Track> = get(&format!("artist/{artist}/top"), &[("limit", &limit)]).await?;
-    Ok(top_names(&tracks))
+    Ok(top_names(&tracks, TOP_TRACKS_LIMIT))
 }
 
-fn top_names(tracks: &[Track]) -> Vec<String> {
+fn top_names(tracks: &[Track], limit: usize) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     tracks
         .iter()
         .map(Track::name)
         .filter(|name| seen.insert(name_key(name)))
-        .take(TOP_TRACKS_LIMIT)
+        .take(limit)
         .collect()
+}
+
+/// How many of an artist's songs their page is given, in Deezer's order.
+const PAGE_TOP_LIMIT: usize = 25;
+
+/// An artist's songs as Deezer ranks them, the most played first, for the
+/// artist's page; nothing for an artist Deezer does not have.
+///
+/// Spotify answered this itself until February 2026, when it took
+/// `/artists/{id}/top-tracks` away from apps like this one. What is left there
+/// is a search, which comes back in its own order rather than by how much each
+/// song is played. So the order is asked of Deezer and the songs of Spotify,
+/// and the page puts the one on the other.
+///
+/// Each name once, without its version, which is how the page matches it.
+#[tauri::command(async)]
+pub async fn deezer_artist_top(artist: String) -> Result<Vec<String>, String> {
+    let Some(id) = artist_id(artist.trim()).await? else {
+        return Ok(Vec::new());
+    };
+    let limit = PAGE_TOP_LIMIT.to_string();
+    let tracks: Vec<Track> = get(&format!("artist/{id}/top"), &[("limit", &limit)]).await?;
+    Ok(top_names(&tracks, PAGE_TOP_LIMIT))
 }
 
 async fn related_to(artist: u64) -> Result<Vec<Artist>, String> {
@@ -381,7 +404,8 @@ mod tests {
             ]}"#,
         )
         .unwrap();
-        assert_eq!(top_names(&tracks), ["DARE", "Feel Good Inc.", "Clint Eastwood"]);
+        assert_eq!(top_names(&tracks, 5), ["DARE", "Feel Good Inc.", "Clint Eastwood"]);
+        assert_eq!(top_names(&tracks, 2), ["DARE", "Feel Good Inc."]);
     }
 
     #[test]

@@ -191,6 +191,7 @@ fn main() {
             listenbrainz::listenbrainz_artist_candidates,
             listenbrainz::listenbrainz_artist_tags,
             listenbrainz::listenbrainz_tag_tracks,
+            deezer::deezer_artist_top,
             lyrics::get_lyrics,
             lyrics::manual::search_lyrics,
             lyrics::manual::lyrics_candidate,
