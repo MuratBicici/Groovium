@@ -24,6 +24,7 @@ import { LIKE_SCOPE, LIKED_SCOPE } from '@/core/providers/spotifyApi';
 import { OpenCrate } from './OpenCrate';
 import { RemoveSheet, SheetPresence } from './CrateSheets';
 import { useSpotifyPlaylistsStore } from '@/core/spotify/store';
+import { useArtistPage } from '@/core/spotify/artist';
 import type { SpotifyPlaylist } from '@/core/providers/spotifyPlaylists';
 import { useT } from '@/core/i18n';
 import { DRAWER_WIDTH } from '@/platform/window';
@@ -68,6 +69,15 @@ export function SpotifyDrawer({ onClose, id, switcher, active = true }: SpotifyD
   /** The magnifier, which the search grows out of and goes back into. */
   const magnifier = useRef<HTMLButtonElement | null>(null);
   const closeSearch = useCallback(() => setSearching(null), []);
+  // An artist's page opened over the search — from a song's menu in it — takes
+  // its place, rather than two windows sitting one on the other.
+  useEffect(
+    () =>
+      useArtistPage.subscribe((now, before) => {
+        if (now.shown && now.shown !== before.shown) setSearching(null);
+      }),
+    [],
+  );
   const signOutOfSpotify = usePlayerStore((s) => s.signOutOfSpotify);
   const forgetSpotify = usePlayerStore((s) => s.forgetSpotify);
   const [stage, setStage] = useState<Stage>('loading');

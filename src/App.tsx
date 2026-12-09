@@ -8,6 +8,7 @@ import { ImportProgress } from '@/components/library/ImportProgress';
 import { PlaylistPickerProvider } from '@/components/playlists/PlaylistPicker';
 import { SongMenu } from '@/components/menu/SongMenu';
 import { AppMenu } from '@/components/menu/AppMenu';
+import { ArtistSheet } from '@/components/spotify/ArtistSheet';
 import { resumeAfterReload } from '@/core/session/reload';
 import { LyricsMatchProvider } from '@/components/lyrics/LyricsMatch';
 import { SheetHost } from '@/components/SheetHost';
@@ -973,6 +974,7 @@ export default function App() {
       {/* Inside the picker, which its "New playlist…" opens, and over the shell. */}
       <SongMenu />
       <AppMenu />
+      <ArtistSheet />
       </PlaylistPickerProvider>
       </SheetHost.Provider>
     </div>

@@ -71,10 +71,12 @@ function apiAlbum(album: ReturnType<typeof albums>[number]) {
   return {
     id: album.id,
     name: album.name,
-    artists: [{ name: album.artist }],
+    artists: [{ id: `artist-${album.artist}`, name: album.artist }],
     images: cover ? [{ url: cover, width: 300, height: 300 }] : [],
     release_date: '2021-05-14',
     total_tracks: album.tracks.length,
+    // A record of one or two songs is a single, so an artist's page has both shelves.
+    album_type: album.tracks.length <= 2 ? 'single' : 'album',
   };
 }
 
@@ -100,10 +102,19 @@ export const GENRES: Record<string, string[]> = {
 
 export const genresOf = (artist: string) => GENRES[artist] ?? [];
 
-/** An artist as the Web API spells it, genres and all. */
+/** An artist as the Web API spells it, genres and all, pictured by the cover of a record of theirs. */
 function apiArtist(name: string) {
-  return { id: `artist-${name}`, name, genres: genresOf(name) };
+  const cover = tracks().find((track) => track.artist === name && track.coverArtUrl)?.coverArtUrl;
+  return {
+    id: `artist-${name}`,
+    name,
+    genres: genresOf(name),
+    images: cover ? [{ url: cover, width: 300, height: 300 }] : [],
+  };
 }
+
+/** Every artist with a Spotify song in the collection. */
+const artistNames = () => [...new Set(tracks().filter((t) => t.source === 'spotify').map((t) => t.artist))];
 
 /** The songs somebody "liked": most of the collection, newest first. */
 function liked(): TrackMetadata[] {
@@ -219,6 +230,7 @@ export function answerSpotify(input: RequestInfo | URL, init?: RequestInit): Res
     const words = q
       .toLowerCase()
       .replace(/\b(track|artist|album):/g, ' ')
+      .replace(/"/g, ' ')
       .split(/\s+/)
       .filter(Boolean);
     const found = tracks().filter((track) => {
@@ -228,9 +240,12 @@ export function answerSpotify(input: RequestInfo | URL, init?: RequestInit): Res
     const shelved = types.includes('album')
       ? albums().filter((album) => words.every((word) => `${album.name} ${album.artist}`.toLowerCase().includes(word)))
       : [];
+    const named = types.includes('artist')
+      ? artistNames().filter((name) => words.every((word) => name.toLowerCase().includes(word)))
+      : [];
     return json({
       tracks: page(found.map((track) => apiTrack(track, market)), url),
-      artists: { items: [] },
+      artists: page(named.map(apiArtist), url),
       ...(types.includes('album') && { albums: page(shelved.map(apiAlbum), url) }),
     });
   }
@@ -244,6 +259,19 @@ export function answerSpotify(input: RequestInfo | URL, init?: RequestInit): Res
   if (aboutAlbum) {
     const album = albums().find((a) => a.id === decodeURIComponent(aboutAlbum[1] ?? ''));
     return album ? json(apiAlbum(album)) : json({ error: { status: 404, message: 'Not found' } }, 404);
+  }
+
+  const artistsRecords = /^\/artists\/([^/]+)\/albums$/.exec(path);
+  if (artistsRecords) {
+    const name = decodeURIComponent(artistsRecords[1] ?? '').replace(/^artist-/, '');
+    return json(page(albums().filter((album) => album.artist === name).map(apiAlbum), url));
+  }
+  const aboutArtist = /^\/artists\/([^/]+)$/.exec(path);
+  if (aboutArtist) {
+    const name = decodeURIComponent(aboutArtist[1] ?? '').replace(/^artist-/, '');
+    return artistNames().includes(name)
+      ? json(apiArtist(name))
+      : json({ error: { status: 404, message: 'Not found' } }, 404);
   }
 
   const onAlbum = /^\/albums\/([^/]+)\/tracks$/.exec(path);

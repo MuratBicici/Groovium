@@ -12,6 +12,9 @@ import { useSlowConnection } from '@/core/providers/connectionHealth';
 import { prefersReducedMotion } from '@/core/utils/motion';
 import { VinylDisc } from './VinylDisc';
 import { VolumeKnob } from '@/components/controls/VolumeKnob';
+import { ArtistNames } from '@/components/spotify/SearchAlbum';
+import type { TrackMetadata } from '@/core/types';
+import { artistsOf, openArtist } from '@/core/spotify/artist';
 
 /**
  * What is playing.
@@ -82,7 +85,7 @@ export function TrackDisplay({ compact = false }: { compact?: boolean }) {
             {track?.title ?? t('track.none')}
           </span>
           <span data-morph="artist" className="block truncate text-meta text-cream-400">
-            {track ? track.artist : t('status.IDLE')}
+            {track ? <Artist track={track} /> : t('status.IDLE')}
           </span>
         </span>
         {/* The volume, at the end of the row, its line opening back over the name. */}
@@ -124,7 +127,9 @@ export function TrackDisplay({ compact = false }: { compact?: boolean }) {
       <p data-morph="artist" className="mt-0.5 truncate text-xs text-cream-400">
         {track ? (
           <>
-            <span data-artist-name="">{track.artist}</span>
+            <span data-artist-name="">
+              <Artist track={track} />
+            </span>
             <span data-album="" className="relative">
               {` — ${track.album}`}
             </span>
@@ -139,3 +144,13 @@ export function TrackDisplay({ compact = false }: { compact?: boolean }) {
 
 /** The small record's change: quicker than the deck's, for a smaller record. */
 const SMALL_SWAP_MS = 320;
+
+/**
+ * Who made what is playing — for a Spotify song, each name a way to that
+ * artist's page. A song from the library has no page to go to and stays words.
+ */
+function Artist({ track }: { track: TrackMetadata }) {
+  if (track.source !== 'spotify') return <>{track.artist}</>;
+  // No line under them at rest: the deck is a record and its name, not a page of links.
+  return <ArtistNames artists={artistsOf(track)} onOpen={openArtist} quiet />;
+}

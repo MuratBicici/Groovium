@@ -243,6 +243,13 @@ const HANDLERS: Record<string, Handler> = {
   equaliser_hold_tab: () => null,
   equaliser_hand_back: () => null,
   listenbrainz_has_token: () => false,
+  // An artist's most played, as Deezer would rank them: the collection's songs
+  // by them, the last first, so the page's order is visibly not the search's.
+  deezer_artist_top: (args) =>
+    tracks()
+      .filter((track) => track.source === 'spotify' && track.artist === String(args.artist ?? ''))
+      .map((track) => track.title)
+      .reverse(),
   // Enough of ListenBrainz for the front page's genre shelves, without a token: the
   // demo's artists' tags, and the collection's songs under each.
   listenbrainz_artist_tags: (args) =>

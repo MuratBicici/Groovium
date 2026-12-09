@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { searchCatalogue, type SpotifyAlbum } from '@/core/providers/spotifyApi';
+import { searchCatalogue, type SpotifyAlbum, type SpotifyArtist } from '@/core/providers/spotifyApi';
+import { normalize } from '@/core/station';
 import type { TrackMetadata } from '@/core/types';
 import { usePlayerStore } from '@/core/store';
 import { useSpotifyPlaylistsStore } from '@/core/spotify/store';
@@ -9,6 +10,7 @@ import { errorText } from '@/core/utils/errorText';
 import { useT } from '@/core/i18n';
 import {
   AlbumResult,
+  ArtistResult,
   BestMatch,
   CrateResult,
   Hint,
@@ -21,7 +23,7 @@ import {
   TrackResult,
   type Rect,
 } from './SearchParts';
-import { SearchAlbum } from './SearchAlbum';
+import { BrowsedPage, pageId, useBrowse } from './Browse';
 import { useSearchBack } from './SearchLayer';
 
 /**
@@ -42,6 +44,28 @@ const DEBOUNCE_MS = 450;
  * search anyone ever makes, for a result they will not read.
  */
 const SHORTEST_QUERY = 2;
+
+/** How many artists the results name, at most. */
+const ARTISTS_SHOWN = 3;
+
+/**
+ * The artists worth listing for a search: those whose name is what was typed,
+ * or has it in it, or is in it.
+ *
+ * Spotify answers every search with artists, and for the name of a song most
+ * of them are strangers who share a word with it. A list of those above the
+ * songs is in the way; the artist somebody typed the name of is not.
+ */
+export function artistsFor(query: string, found: readonly SpotifyArtist[]): SpotifyArtist[] {
+  const asked = normalize(query);
+  if (!asked) return [];
+  return found
+    .filter((artist) => {
+      const name = normalize(artist.name);
+      return !!name && (name.includes(asked) || asked.includes(name));
+    })
+    .slice(0, ARTISTS_SHOWN);
+}
 
 /**
  * Find a song or an album on Spotify, or one of your own playlists there.
@@ -78,10 +102,12 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
   const [query, setQuery] = useState(opensWith ?? '');
   const [results, setResults] = useState<TrackMetadata[]>([]);
   const [albums, setAlbums] = useState<SpotifyAlbum[]>([]);
+  const [artists, setArtists] = useState<SpotifyArtist[]>([]);
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [recent, setRecent] = useState(() => recentSearches('spotify'));
-  const [album, setAlbum] = useState<SpotifyAlbum | null>(null);
+  /** Albums and artists opened from the results, one from another. */
+  const browse = useBrowse();
   /** The words the results on screen answer, so Enter knows whether they are this search's. */
   const [answeredFor, setAnsweredFor] = useState<string | null>(null);
   /** Enter was pressed before the answer came: it is chosen when it does. */
@@ -122,6 +148,7 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
       requestSeq.current += 1;
       setResults([]);
       setAlbums([]);
+      setArtists([]);
       setProblem(null);
       setLoading(false);
       setAnsweredFor(text.trim());
@@ -136,6 +163,7 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
       if (seq === requestSeq.current) {
         setResults(found.tracks);
         setAlbums(found.albums);
+        setArtists(artistsFor(text, found.artists));
         setAnsweredFor(text.trim());
       }
     } catch (err) {
@@ -143,6 +171,7 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
         setProblem(errorText(err));
         setResults([]);
         setAlbums([]);
+        setArtists([]);
         setAnsweredFor(text.trim());
       }
     } finally {
@@ -155,9 +184,8 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
     return () => clearTimeout(timer);
   }, [query, run]);
 
-  // Escape steps back out of an album before it closes the search.
-  const closeAlbum = useCallback(() => setAlbum(null), []);
-  useSearchBack(album ? closeAlbum : null);
+  // Escape steps back out of an album or an artist before it closes the search.
+  useSearchBack(browse.top ? browse.back : null);
 
   /** A result was chosen: the search is worth offering again next time. */
   const chose = () => {
@@ -183,7 +211,7 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
     const firstAlbum = albums[0];
     if (firstAlbum) {
       setRecent(rememberSearch('spotify', query));
-      setAlbum(firstAlbum);
+      browse.open({ kind: 'album', album: firstAlbum });
       return;
     }
     const firstList = lists[0];
@@ -208,7 +236,8 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
   });
 
   const typed = query.trim().length > 0;
-  const nothing = !loading && results.length === 0 && albums.length === 0 && lists.length === 0;
+  const nothing =
+    !loading && results.length === 0 && albums.length === 0 && artists.length === 0 && lists.length === 0;
   // Which answer is shown, so the results slide only when it is another one —
   // not on every letter, and not when only a cover has arrived.
   const answer = !typed
@@ -217,6 +246,7 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
         nothing ? 'nothing' : loading && results.length === 0 ? 'searching' : '',
         ...results.map((r) => r.id),
         ...albums.map((a) => a.id),
+        ...artists.map((a) => a.id),
         ...lists.map((p) => p.id),
       ].join('|');
 
@@ -246,6 +276,18 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
       {nothing && <Hint>{t('spotify.nothingFound')}</Hint>}
       {loading && results.length === 0 && <Hint>{t('spotify.searching')}</Hint>}
 
+      {artists.length > 0 && <ResultHeading>{t('search.artists')}</ResultHeading>}
+      {artists.map((found) => (
+        <ArtistResult
+          key={found.id}
+          artist={found}
+          onOpen={() => {
+            setRecent(rememberSearch('spotify', query));
+            browse.open({ kind: 'artist', artist: { id: found.id, name: found.name } });
+          }}
+        />
+      ))}
+
       {songs.length > 0 && <ResultHeading>{t('search.songs')}</ResultHeading>}
       {songs.map((track) => (
         <TrackResult
@@ -265,7 +307,7 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
           album={found}
           onOpen={() => {
             setRecent(rememberSearch('spotify', query));
-            setAlbum(found);
+            browse.open({ kind: 'album', album: found });
           }}
         />
       ))}
@@ -288,9 +330,15 @@ export function SpotifySearch({ onChosen, opensWith }: SpotifySearchProps) {
   );
 
   return (
-    <Swap id={album ? `album:${album.id}` : 'search'}>
-      {album ? (
-        <SearchAlbum album={album} onBack={closeAlbum} onPlayed={chose} />
+    <Swap id={browse.top ? pageId(browse.top) : 'search'}>
+      {browse.top ? (
+        <BrowsedPage
+          pages={browse.pages}
+          open={browse.open}
+          back={browse.back}
+          outside={{ label: t('search.backToResults'), go: browse.back }}
+          onPlayed={chose}
+        />
       ) : (
         <div ref={root} className="flex min-h-0 flex-1 flex-col gap-3">
           <SearchBox

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { albumTracks, type SpotifyAlbum } from '@/core/providers/spotifyApi';
+import { albumTracks, type ArtistRef, type SpotifyAlbum } from '@/core/providers/spotifyApi';
 import { noteOpened } from '@/core/listening/opened';
 
 /** Write an album down as opened, for the front page's shelf of what was. */
@@ -27,10 +27,16 @@ import { Hint, TrackResult } from './SearchParts';
 export function SearchAlbum({
   album,
   onBack,
+  backLabel,
+  onOpenArtist,
   onPlayed,
 }: {
   album: SpotifyAlbum;
   onBack: () => void;
+  /** What the way back says; to the results unless it is to somewhere else. */
+  backLabel?: string | undefined;
+  /** Its artist's name was pressed: their page opens. */
+  onOpenArtist?: ((artist: ArtistRef) => void) | undefined;
   /** Something from it was played: the search can fold away. */
   onPlayed: () => void;
 }) {
@@ -75,7 +81,7 @@ export function SearchAlbum({
             fill="none"
           />
         </svg>
-        {t('search.backToResults')}
+        <span className="max-w-[220px] truncate">{backLabel ?? t('search.backToResults')}</span>
       </button>
 
       <div data-swap className="flex shrink-0 items-center gap-3">
@@ -98,9 +104,11 @@ export function SearchAlbum({
           </span>
           <span className="truncate text-title font-semibold text-cream-50">{album.name}</span>
           <span className="truncate text-meta text-cream-400">
-            {[album.artist, album.year, t('spotify.trackCount', { count: album.trackCount })]
+            {onOpenArtist ? <ArtistNames artists={album.artists ?? [{ name: album.artist }]} onOpen={onOpenArtist} /> : album.artist}
+            {[album.year, t('spotify.trackCount', { count: album.trackCount })]
               .filter(Boolean)
-              .join(' · ')}
+              .map((part) => ` · ${part}`)
+              .join('')}
           </span>
           <button
             type="button"
@@ -138,5 +146,44 @@ export function SearchAlbum({
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * Each artist of something, their name a way to their page — underlined
+ * faintly so it reads as one without shouting, and brighter under the pointer.
+ */
+export function ArtistNames({
+  artists,
+  onOpen,
+  quiet = false,
+}: {
+  artists: readonly ArtistRef[];
+  onOpen: (artist: ArtistRef) => void;
+  /** Underlined only under the pointer. */
+  quiet?: boolean;
+}) {
+  const t = useT();
+  return (
+    <>
+      {artists.map((artist, i) => (
+        <span key={`${artist.id ?? ''}:${artist.name}`}>
+          {i > 0 && ', '}
+          <button
+            type="button"
+            title={t('artist.open', { name: artist.name })}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpen(artist);
+            }}
+            className={`cursor-pointer underline-offset-2 transition-colors hover:text-cream-50 hover:underline hover:decoration-brass-400 ${
+              quiet ? '' : 'underline decoration-brass-600/50'
+            }`}
+          >
+            {artist.name}
+          </button>
+        </span>
+      ))}
+    </>
   );
 }

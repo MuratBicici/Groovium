@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { TrackMetadata } from '@/core/types';
-import type { SpotifyAlbum } from '@/core/providers/spotifyApi';
+import type { SpotifyAlbum, SpotifyArtist } from '@/core/providers/spotifyApi';
 import { AddToPlaylist } from '@/components/playlists/AddToPlaylist';
 import { useDiscFlight } from '@/components/player/DiscFlight';
 import { VinylDisc } from '@/components/player/VinylDisc';
@@ -255,7 +255,8 @@ export function Swap({ id, children }: { id: string; children: React.ReactNode }
     arrived.current = shown.id;
     if (first) return;
     if (prefersReducedMotion()) return;
-    parts().forEach((el, k) =>
+    // A page with an entrance of its own (an artist's) is left to it.
+    parts().filter((el) => !el.closest('[data-own-entrance]')).forEach((el, k) =>
       el.animate(
         [
           { opacity: 0, transform: 'translateX(22px)' },
@@ -403,9 +404,15 @@ export function BestMatch({ track, onPlay }: { track: TrackMetadata; onPlay: () 
 export function TrackResult({
   track,
   onPlay,
+  place,
+  playing = false,
 }: {
   track: TrackMetadata;
   onPlay: () => void;
+  /** Its place in a ranked list, said before it: an artist's most played. */
+  place?: number;
+  /** It is the song playing: three small bars where its place would be. */
+  playing?: boolean;
 }) {
   const t = useT();
   /** Why Spotify will not play it here, if it will not: listed, greyed, and saying so when pressed. */
@@ -419,12 +426,17 @@ export function TrackResult({
         onClick={press}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-shell-700/60"
       >
+        {(place !== undefined || playing) && (
+          <span className="flex w-3.5 shrink-0 justify-end text-label text-cream-400 tabular-nums">
+            {playing ? <PlayingBars /> : place}
+          </span>
+        )}
         <span data-disc className={`shrink-0 ${refused ? UNPLAYABLE_LOOK : ''}`}>
           <VinylDisc size={ROW_DISC} coverArtUrl={track.coverArtUrl} />
         </span>
         <span className={`min-w-0 flex-1 ${refused ? UNPLAYABLE_LOOK : ''}`}>
-          <span className="block truncate text-body text-cream-100">{track.title}</span>
-          <span className="block truncate text-label text-cream-400">{track.artist}</span>
+          <span className={`block truncate text-body ${playing ? 'text-brass-400' : 'text-cream-100'}`}>{track.title}</span>
+          <span className="block truncate text-label text-cream-400">{place !== undefined ? track.album : track.artist}</span>
         </span>
         {refused && (
           <span className="shrink-0 rounded-full bg-shell-900/80 px-1.5 py-0.5 text-label font-medium text-brass-400">
@@ -436,6 +448,17 @@ export function TrackResult({
         <AddToPlaylist track={track} />
       </span>
     </li>
+  );
+}
+
+/** Three bars rising and falling: this one is playing. Still, for reduced motion. */
+function PlayingBars() {
+  return (
+    <span aria-hidden="true" className="groove-playing-bars">
+      <i />
+      <i />
+      <i />
+    </span>
   );
 }
 
@@ -524,6 +547,32 @@ export function AlbumResult({ album, onOpen }: { album: SpotifyAlbum; onOpen: ()
           <span className="block truncate text-label text-cream-400">
             {[t('search.album'), album.artist, album.year].filter(Boolean).join(' · ')}
           </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** An artist found on Spotify. Pressed, their page opens in the search. */
+export function ArtistResult({ artist, onOpen }: { artist: SpotifyArtist; onOpen: () => void }) {
+  const t = useT();
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-shell-700/60"
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-shell-700 text-meta font-semibold text-brass-400">
+          {artist.photo ? (
+            <img src={artist.photo} crossOrigin="anonymous" alt="" draggable={false} className="h-full w-full object-cover" />
+          ) : (
+            artist.name.trim().charAt(0).toUpperCase()
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-body text-cream-100">{artist.name}</span>
+          <span className="block truncate text-label text-cream-400">{t('artist.label')}</span>
         </span>
       </button>
     </li>

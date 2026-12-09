@@ -5,6 +5,7 @@ import { useSpotifyPlaylistsStore } from '@/core/spotify/store';
 import { useUnplayable, whyUnplayable } from '@/core/spotify/playable';
 import { tellNotice } from '@/core/notice';
 import { learnLiked, setLiked, useLikes } from '@/core/spotify/likes';
+import { artistsOf, openArtist } from '@/core/spotify/artist';
 import { useT } from '@/core/i18n';
 import { prefersReducedMotion } from '@/core/utils/motion';
 import { formatDuration } from '@/core/utils/time';
@@ -343,6 +344,24 @@ function MenuCard({
                 d="M8 13.3S3 10.3 3 6.6A2.9 2.9 0 0 1 8 4.9a2.9 2.9 0 0 1 5 1.7c0 3.7-5 6.7-5 6.7z"
                 fill={liked ? 'currentColor' : 'none'}
               />
+            </Row>
+          )}
+          {track.source === 'spotify' && artistsOf(track)[0] && (
+            <Row
+              label={t('menu.goToArtist')}
+              title={artistsOf(track)[0]?.name}
+              onLight={(row) => {
+                light(row);
+                closeSubNow();
+              }}
+              // The first named: a song by several is the first one's, as Spotify files it.
+              onPress={run(() => {
+                const first = artistsOf(track)[0];
+                if (first) openArtist(first);
+              })}
+            >
+              <circle cx="8" cy="5.5" r="2.6" />
+              <path d="M3.2 13.2c.6-2.5 2.5-3.8 4.8-3.8s4.2 1.3 4.8 3.8" />
             </Row>
           )}
           {hasLink(track) && (
