@@ -142,7 +142,16 @@ export function ArtistPage({
       {/* Behind the page rather than in it, and up behind the window's heading:
           in the scrolling part it was cut off in a straight line under it. */}
       <span aria-hidden="true" className="artist-glow" />
-      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-3">
+      {/* Out here too, not round the picture in the scrolling part: grown to
+          twice its size they went past the top of it and were cut off flat.
+          Behind the picture, so they come out from under it. */}
+      <span aria-hidden="true" className="artist-ripples">
+        <span className="artist-ripple" />
+        <span className="artist-ripple artist-ripple-late" />
+      </span>
+      {/* The gutter on both sides keeps the picture in the middle with a
+          scrollbar or without, where the rings out here expect it. */}
+      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-3 [scrollbar-gutter:stable_both-edges]">
         {back && (
           <button
             type="button"
@@ -158,8 +167,6 @@ export function ArtistPage({
 
         <div className="relative flex flex-col items-center px-4 pt-7 text-center">
           <span className="relative">
-            <span aria-hidden="true" className="artist-ripple" />
-            <span aria-hidden="true" className="artist-ripple artist-ripple-late" />
             <span className="artist-photo flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-shell-700 text-[40px] font-semibold text-brass-400">
               {photo ? (
                 <img src={photo} crossOrigin="anonymous" alt="" draggable={false} className="artist-photo-img h-full w-full object-cover" />

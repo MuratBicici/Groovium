@@ -2763,6 +2763,9 @@ body {
     transparent 80%
   );
   transform-origin: 50% 45%;
+  /* Faded out toward the top rather than cut off by the window's edge, which
+     it reaches up to behind the heading. */
+  mask-image: linear-gradient(to bottom, transparent, #000 110px);
   animation: artist-bloom 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   scale: calc(1 + var(--pulse-level) * 0.1 + var(--pulse-kick) * 0.04);
   transition: scale 140ms ease-out;
@@ -2796,6 +2799,16 @@ body {
 
 .artist-photo-img {
   animation: artist-fade 400ms ease-out both;
+}
+
+/* Where the picture is in the page at the top of it: 28px down (`pt-7`), 112px across. */
+.artist-ripples {
+  position: absolute;
+  top: 28px;
+  left: calc(50% - 56px);
+  width: 112px;
+  height: 112px;
+  pointer-events: none;
 }
 
 .artist-ripple {
