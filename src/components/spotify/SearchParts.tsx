@@ -10,6 +10,7 @@ import { refuseUnplayable, UNPLAYABLE_LOOK } from './Unplayable';
 import { openSongMenu } from '@/components/menu/songMenuStore';
 import { SHEET_IN_EASING, SHEET_OUT_EASING } from './CrateSheets';
 import { prefersReducedMotion } from '@/core/utils/motion';
+import { SongArtists } from './ArtistLinks';
 
 /**
  * The pieces both sides of the library drawer search with.
@@ -371,7 +372,7 @@ export function BestMatch({ track, onPlay }: { track: TrackMetadata; onPlay: () 
         <span className={`w-full min-w-0 ${refused ? UNPLAYABLE_LOOK : ''}`}>
           <span className="block truncate text-title font-semibold text-cream-50">{track.title}</span>
           <span className="block truncate text-meta text-cream-400">
-            {t('search.song')} · {track.artist}
+            {t('search.song')} · <SongArtists track={track} />
           </span>
         </span>
       </div>
@@ -436,7 +437,7 @@ export function TrackResult({
         </span>
         <span className={`min-w-0 flex-1 ${refused ? UNPLAYABLE_LOOK : ''}`}>
           <span className={`block truncate text-body ${playing ? 'text-brass-400' : 'text-cream-100'}`}>{track.title}</span>
-          <span className="block truncate text-label text-cream-400">{place !== undefined ? track.album : track.artist}</span>
+          <span className="block truncate text-label text-cream-400">{place !== undefined ? track.album : <SongArtists track={track} inside />}</span>
         </span>
         {refused && (
           <span className="shrink-0 rounded-full bg-shell-900/80 px-1.5 py-0.5 text-label font-medium text-brass-400">

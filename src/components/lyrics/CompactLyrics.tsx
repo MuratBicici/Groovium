@@ -14,6 +14,7 @@ import type { Move } from './browse';
 import { useBrowse } from './useBrowse';
 import { useLyricsMatch } from './LyricsMatch';
 import { TimingPanel } from './TimingPanel';
+import { SongArtists } from '@/components/spotify/ArtistLinks';
 import { TimingStrip } from './TimingStrip';
 
 /**
@@ -401,8 +402,11 @@ export function CompactLyrics({
           )}
 
           {/* Title left, artist right, small, just over the progress bar. */}
+          {/* Over the lines' layer, which covers the whole deck, so the artist's
+              name can be pressed — and only the name: the rest of the strip
+              lets the press through to whatever is under it. */}
           <div
-            className={`absolute inset-x-0 flex items-center justify-between gap-3 px-4 text-[11px] transition-opacity duration-150 ${
+            className={`pointer-events-none absolute inset-x-0 z-10 flex items-center justify-between gap-3 px-4 text-[11px] transition-opacity duration-150 ${
               tuning && lines ? 'opacity-0' : ''
             }`}
             style={{ top: geo.metaTop, height: META_HEIGHT, lineHeight: META_LEADING }}
@@ -410,8 +414,11 @@ export function CompactLyrics({
             <span ref={titleText} className="min-w-0 truncate font-medium text-cream-300">
               {track?.title}
             </span>
-            <span ref={artistText} className="max-w-[45%] shrink-0 truncate text-cream-400">
-              {track?.artist}
+            <span
+              ref={artistText}
+              className={`max-w-[45%] shrink-0 truncate text-cream-400 ${tuning && lines ? '' : 'pointer-events-auto'}`}
+            >
+              {track && <SongArtists track={track} />}
             </span>
           </div>
 

@@ -34,6 +34,7 @@ import {
 } from './crateMotion';
 import { gridGeometry, previewOrder, recordKeys, slotAt } from './reorder';
 import { openSongMenu } from '@/components/menu/songMenuStore';
+import { SongArtists } from './ArtistLinks';
 import { TITLE_LEADING, TITLE_MAX_PX, TITLE_ROOM_PX, oneLineSize, twoLineSizes } from './fitTitle';
 
 /** What each reason a picture was refused is called on screen. */
@@ -1551,7 +1552,7 @@ function Record({
           {track.title}
         </span>
         <span className="truncate text-label text-cream-400">
-          {refused ? t('spotify.unplayable') : track.artist}
+          {refused ? t('spotify.unplayable') : <SongArtists track={track} inside />}
         </span>
       </span>
       <span className="text-right text-label text-cream-400 tabular-nums">{formatDuration(track.duration)}</span>

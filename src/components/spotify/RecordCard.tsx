@@ -8,6 +8,7 @@ import type { TrackMetadata } from '@/core/types';
 import { useUnplayable, whyUnplayable } from '@/core/spotify/playable';
 import { refuseUnplayable, UNPLAYABLE_LOOK, UnplayableTag } from './Unplayable';
 import { openSongMenu } from '@/components/menu/songMenuStore';
+import { SongArtists } from './ArtistLinks';
 
 /** The sleeve's side. The cell is this wide; the sleeve is square. */
 export const RECORD_SIZE = 78;
@@ -198,7 +199,7 @@ export function RecordCard({
       </span>
       <span className={`relative mt-1.5 flex min-w-0 flex-col ${refused ? UNPLAYABLE_LOOK : ''}`}>
         <span className="truncate text-body font-medium text-cream-50">{track.title}</span>
-        <span className="truncate text-meta text-cream-400">{caption ?? track.artist}</span>
+        <span className="truncate text-meta text-cream-400">{caption ?? <SongArtists track={track} inside />}</span>
       </span>
     </button>
   );

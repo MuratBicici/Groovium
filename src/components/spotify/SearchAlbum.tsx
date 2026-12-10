@@ -12,6 +12,7 @@ import { usePlayerStore } from '@/core/store';
 import { errorText } from '@/core/utils/errorText';
 import { useT } from '@/core/i18n';
 import { Hint, TrackResult } from './SearchParts';
+import { ArtistNames } from './ArtistLinks';
 
 /**
  * An album opened from the search, inside it: its cover and name, a button to
@@ -146,44 +147,5 @@ export function SearchAlbum({
         ))}
       </ul>
     </div>
-  );
-}
-
-/**
- * Each artist of something, their name a way to their page — underlined
- * faintly so it reads as one without shouting, and brighter under the pointer.
- */
-export function ArtistNames({
-  artists,
-  onOpen,
-  quiet = false,
-}: {
-  artists: readonly ArtistRef[];
-  onOpen: (artist: ArtistRef) => void;
-  /** Underlined only under the pointer. */
-  quiet?: boolean;
-}) {
-  const t = useT();
-  return (
-    <>
-      {artists.map((artist, i) => (
-        <span key={`${artist.id ?? ''}:${artist.name}`}>
-          {i > 0 && ', '}
-          <button
-            type="button"
-            title={t('artist.open', { name: artist.name })}
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpen(artist);
-            }}
-            className={`cursor-pointer underline-offset-2 transition-colors hover:text-cream-50 hover:underline hover:decoration-brass-400 ${
-              quiet ? '' : 'underline decoration-brass-600/50'
-            }`}
-          >
-            {artist.name}
-          </button>
-        </span>
-      ))}
-    </>
   );
 }

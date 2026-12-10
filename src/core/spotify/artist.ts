@@ -29,6 +29,8 @@ export const useArtistPage = create<{ shown: { artist: ArtistRef; at: number } |
 let opened = 0;
 
 export function openArtist(artist: ArtistRef): void {
+  // Said, so a press that seems to do nothing can be told from one never heard.
+  log('info', 'artist', 'opening an artist\'s page', { name: artist.name, byId: artist.id !== undefined });
   opened += 1;
   useArtistPage.setState({ shown: { artist, at: opened } });
 }
