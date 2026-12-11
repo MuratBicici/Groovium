@@ -2801,6 +2801,13 @@ body {
   animation: artist-fade 400ms ease-out both;
 }
 
+/* The page faded out at the top as it goes up under the heading, as deep as
+   it has been scrolled (`--top-fade`, set by the page): at the top, nothing. */
+.artist-scroll {
+  --top-fade: 0px;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--top-fade));
+}
+
 /* Where the picture is in the page at the top of it: 28px down (`pt-7`), 112px across. */
 .artist-ripples {
   position: absolute;

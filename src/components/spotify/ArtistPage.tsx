@@ -9,6 +9,9 @@ import { useT } from '@/core/i18n';
 import { Hint, TrackResult } from './SearchParts';
 import { useArtistPulse } from './artistPulse';
 
+/** How deep the top of the page fades once it is scrolled. */
+const TOP_FADE_PX = 48;
+
 /**
  * An artist's page: their picture in the middle in a light of its own colour,
  * their name, the songs of theirs played most, and their records.
@@ -151,7 +154,16 @@ export function ArtistPage({
       </span>
       {/* The gutter on both sides keeps the picture in the middle with a
           scrollbar or without, where the rings out here expect it. */}
-      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-3 [scrollbar-gutter:stable_both-edges]">
+      <div
+        className="artist-scroll relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-3 [scrollbar-gutter:stable_both-edges]"
+        // How far it is scrolled, up to the fade's depth: what goes up under
+        // the heading fades out rather than being cut off in a straight line,
+        // and at the top, with nothing gone under, nothing fades.
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          el.style.setProperty('--top-fade', `${Math.min(el.scrollTop, TOP_FADE_PX)}px`);
+        }}
+      >
         {back && (
           <button
             type="button"
