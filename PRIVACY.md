@@ -63,6 +63,14 @@ ListenBrainz user token is optional. If you add one (Settings › Connections), 
 goes with the requests to ListenBrainz that need it, and lets ListenBrainz
 recognise more songs; it is not used to submit anything.
 
+### An artist's page — only when you open one
+
+Spotify no longer says which of an artist's songs are played most. When you
+open an artist's page, the artist's name is sent to `api.deezer.com`, Deezer,
+which answers with their best-known songs, and the page puts Spotify's songs
+in that order. Nothing about you goes with it. See
+[Deezer's privacy policy](https://www.deezer.com/legal/personal-datas).
+
 ### LRCLIB and NetEase — only while lyrics are on
 
 Lyrics are off until you press the lyrics button. While they are on, the title,

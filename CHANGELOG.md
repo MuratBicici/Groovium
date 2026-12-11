@@ -4,6 +4,53 @@ Newest first. Each section is the text shown in the app when it offers that
 version, so it is written to be read there: plain prose, no markup, and the
 point of the release before the detail of it.
 
+## 1.6.1 — 2026-12-11
+
+A page for every artist.
+
+Press an artist's name on a Spotify song and their page opens: their picture
+in the middle, in a light taken from its colours, their most played songs,
+their albums and singles, and a radio started from them. While one of their
+songs plays, the light breathes with the music.
+
+Spotify songs that played to their end sometimes stopped there, with songs
+still waiting in the queue. The next one now follows.
+
+HIGHLIGHTS
+· Every Spotify artist has a page of their own.
+· Their name opens it, wherever a Spotify song is shown.
+· Their most played songs, albums, singles and a radio of their own.
+· Songs no longer stop at their end with the queue full.
+
+ALL CHANGES
+
+Artist pages
+· The name opens the page from under the record on the deck, from the lyrics'
+  line, from songs in the search, in playlists and on the shelves, from an
+  album, and from Go to the artist in a song's menu. Artists also have a place
+  of their own in the search.
+· Popular: Spotify no longer says which of an artist's songs are played most,
+  so Deezer gives the order and the songs come from Spotify. Play popular plays
+  them in that order; Artist radio starts infinite play from one of them.
+· Albums and singles on two shelves; an album opens in the same window, and
+  Back or Escape steps back through what was opened.
+· The page opens with the light blooming from the middle, two rings going out
+  from the picture and the name arriving a letter at a time. While one of their
+  songs plays, the light breathes and the picture beats with it, and the
+  playing song shows moving bars. None of it moves when motion is turned down.
+· An artist's page is kept for half an hour, so opening it again asks Spotify
+  for nothing.
+
+Playback
+· A Spotify song that played to its end is taken as ended even when Spotify
+  had just refused a check or the window was hidden, so the queue or infinite
+  play goes on.
+· Why a song's end led to nothing playing is written to the log.
+
+Privacy
+· PRIVACY.md says what an artist's page sends: the artist's name, to Deezer,
+  when you open one.
+
 ## 1.6.0 — 2026-12-03
 
 Infinite play is back, with nothing to set up.

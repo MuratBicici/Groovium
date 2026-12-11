@@ -13,6 +13,19 @@ sıkıştırılmış yan cümlelerle yazılıyor; Türkçede aynı yapı, yükle
 sonunda bekleyen bir cümle demek. Kısa cümle kurun, yüklemi geciktirmeyin,
 "siz" diye hitap edin — arayüzün tamamı öyle yapıyor.
 
+## 1.6.1 — 2026-12-11
+
+Her sanatçının kendi sayfası.
+
+Bir Spotify şarkısında sanatçının adına basın, sayfası açılsın. Ortada
+fotoğrafı, çevresinde fotoğrafın renginden bir ışık var. Altında en çok
+dinlenen şarkıları, albümleri ve single'ları duruyor. Sanatçı radyosunu da
+oradan başlatabilirsiniz. O sanatçının şarkısı çalarken ışık müzikle nefes
+alır.
+
+Sonuna kadar çalan Spotify şarkıları bazen orada duruyordu, sırada şarkı olsa
+bile. Artık bir sonraki şarkı başlıyor.
+
 ## 1.6.0 — 2026-12-03
 
 Sonsuz çalma geri döndü, hem de kurulumsuz.
