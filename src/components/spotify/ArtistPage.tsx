@@ -304,8 +304,11 @@ function RecordShelf({
 }) {
   return (
     <section className="artist-rise mt-4" style={{ animationDelay: `${from}ms` }}>
-      <h3 className="mb-2 px-1.5 text-heading font-semibold text-cream-50">{title}</h3>
-      <ul className="flex gap-3 overflow-x-auto px-1.5 pb-2">
+      <h3 className="mb-1 px-1.5 text-heading font-semibold text-cream-50">{title}</h3>
+      {/* Room above the covers, taken from under the heading: the shelf scrolls
+          sideways, which cuts off whatever goes past its top too, and a cover
+          lifts 2px under the pointer with its 1px edge round it. */}
+      <ul className="flex gap-3 overflow-x-auto px-1.5 pt-1 pb-2">
         {records.map((record) => (
           <li key={record.id} className="w-[84px] shrink-0">
             <button type="button" onClick={() => onOpen(record)} className="group/record block w-full text-left">
