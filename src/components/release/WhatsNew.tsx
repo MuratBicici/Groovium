@@ -55,7 +55,7 @@ export function WhatsNew({ open, summary, onClose }: WhatsNewProps) {
         type="button"
         aria-label={t('whatsNew.close')}
         onClick={onClose}
-        className={`absolute inset-0 cursor-default bg-shell-900/70 backdrop-blur-[2px] transition-opacity duration-[180ms] ${
+        className={`absolute inset-0 cursor-default rounded-[var(--radius-widget)] bg-shell-900/70 backdrop-blur-[2px] transition-opacity duration-[180ms] ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
       />

@@ -67,7 +67,7 @@ export function StationSetup({ open, onClose, onConfigured }: StationSetupProps)
         type="button"
         aria-label={t('common.cancel')}
         onClick={onClose}
-        className={`absolute inset-0 cursor-default bg-shell-900/70 backdrop-blur-[2px] transition-opacity duration-[180ms] ${
+        className={`absolute inset-0 cursor-default rounded-[var(--radius-widget)] bg-shell-900/70 backdrop-blur-[2px] transition-opacity duration-[180ms] ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
       />

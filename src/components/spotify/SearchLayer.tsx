@@ -239,7 +239,7 @@ export function SearchSheet({
         // Dimmed, not blurred as the other sheets are: blurring the whole
         // window cost a frame in every few while it faded out under a record
         // falling to the deck.
-        className="absolute inset-0 cursor-default bg-shell-900/75"
+        className="absolute inset-0 cursor-default rounded-[var(--radius-widget)] bg-shell-900/75"
       />
       <div
         ref={panel}

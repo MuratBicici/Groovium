@@ -341,14 +341,18 @@ export function Backdrop({
   // under the visualiser too. The two canvases are sized in pixels from
   // `measure`, as wide as the window ever gets, and pinned to the corner of a
   // box over the shell that clips them without becoming something to scroll.
+  //
+  // Each layer rounded on its own as well as by the shell: composited, they
+  // escape the shell's rounded clip in WebKitGTK, and showed as a dark square
+  // behind the window's corners. `WindowGlow` does the same for its canvases.
   return (
     <>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-clip">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-clip rounded-[var(--radius-widget)]">
         <canvas ref={wheelCanvas} className="absolute top-0 left-0" />
         <canvas ref={dustCanvas} className="absolute top-0 left-0" />
       </div>
-      <div aria-hidden="true" className="groove-backdrop-grain pointer-events-none absolute inset-0 -z-10" />
-      <div aria-hidden="true" className="groove-backdrop-shade pointer-events-none absolute inset-0 -z-10" />
+      <div aria-hidden="true" className="groove-backdrop-grain pointer-events-none absolute inset-0 -z-10 rounded-[var(--radius-widget)]" />
+      <div aria-hidden="true" className="groove-backdrop-shade pointer-events-none absolute inset-0 -z-10 rounded-[var(--radius-widget)]" />
     </>
   );
 }

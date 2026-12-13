@@ -88,7 +88,7 @@ export function UpdateOffer({ open, onDismiss, onLater }: UpdateOfferProps) {
         aria-label={t('common.close')}
         onClick={onDismiss}
         disabled={!closeable}
-        className={`absolute inset-0 cursor-default bg-shell-900/70 backdrop-blur-[2px] transition-opacity duration-[180ms] ${
+        className={`absolute inset-0 cursor-default rounded-[var(--radius-widget)] bg-shell-900/70 backdrop-blur-[2px] transition-opacity duration-[180ms] ${
           shown ? 'opacity-100' : 'opacity-0'
         }`}
       />
