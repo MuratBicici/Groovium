@@ -161,3 +161,6 @@ vite.config.ts.timestamp-*
 
 # Throwaway visual harnesses. Never committed.
 /.scratch/
+
+# The Electron packed into the Linux build, put there while building
+/src-tauri/linux/electron/

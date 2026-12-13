@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["deb"],
+    "createUpdaterArtifacts": false,
+    "resources": {
+      "spotify-helper/": "spotify-helper/app/",
+      "linux/electron/": "spotify-helper/electron/"
+    },
+    "linux": {
+      "deb": {
+        "section": "sound",
+        "depends": [
+          "libpulse0",
+          "libnss3",
+          "libgbm1",
+          "libdrm2",
+          "libxkbcommon0",
+          "libcups2",
+          "libatk-bridge2.0-0",
+          "libasound2t64 | libasound2",
+          "gstreamer1.0-plugins-good"
+        ],
+        "recommends": ["gstreamer1.0-libav", "gstreamer1.0-pulseaudio | gstreamer1.0-pipewire"],
+        "postInstallScript": "linux/postinst"
+      }
+    }
+  }
+}

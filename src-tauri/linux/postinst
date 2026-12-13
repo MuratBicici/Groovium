@@ -1,0 +1,10 @@
+#!/bin/sh
+# Chromium's sandbox helper has to belong to root and run as root, or the
+# Electron that plays Spotify refuses to start where unprivileged namespaces
+# are closed, as they are on Ubuntu from 24.04 on.
+set -e
+sandbox=/usr/lib/Groovium/spotify-helper/electron/chrome-sandbox
+if [ "$1" = configure ] && [ -f "$sandbox" ]; then
+  chown root:root "$sandbox"
+  chmod 4755 "$sandbox"
+fi

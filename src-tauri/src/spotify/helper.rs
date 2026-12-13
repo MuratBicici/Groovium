@@ -59,7 +59,8 @@ fn end(mut running: Running) {
 /// The Electron and the folder it is to run.
 fn whereabouts(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
     let packed = app.path().resource_dir().map_err(|e| e.to_string())?.join("spotify-helper");
-    let electron = std::env::var_os(ELECTRON).map_or_else(|| packed.join("electron"), PathBuf::from);
+    let electron =
+        std::env::var_os(ELECTRON).map_or_else(|| packed.join("electron/electron"), PathBuf::from);
     let page = if cfg!(debug_assertions) {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("spotify-helper")
     } else {
