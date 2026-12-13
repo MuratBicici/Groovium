@@ -33,4 +33,22 @@ export default tseslint.config(
       globals: { window: 'readonly', document: 'readonly', fetch: 'readonly' },
     },
   },
+  {
+    // The hidden Electron that plays Spotify on Linux: run as it is, partly in
+    // Node and partly in its page.
+    files: ['src-tauri/spotify-helper/*.js'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly',
+        process: 'readonly',
+        __dirname: 'readonly',
+        window: 'readonly',
+        document: 'readonly',
+        URL: 'readonly',
+        Response: 'readonly',
+      },
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
 );

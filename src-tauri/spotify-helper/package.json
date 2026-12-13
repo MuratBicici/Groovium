@@ -1,0 +1,7 @@
+{
+  "name": "groovium-spotify-helper",
+  "productName": "Groovium",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js"
+}

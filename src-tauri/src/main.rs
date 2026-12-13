@@ -75,6 +75,7 @@ fn main() {
         .manage(library::PickedPaths::default())
         .manage(library::Opened::default())
         .manage(spotify::tokens::AccessTokenCache::default())
+        .manage(spotify::helper::Helper::default())
         .manage(shell::ClickArea::default())
         .manage(shell::Placekeeper::default())
         .manage(equaliser::Equaliser::default())
@@ -183,6 +184,8 @@ fn main() {
             spotify::cache::spotify_cache_write,
             spotify::cache::spotify_cache_clear,
             spotify::cover::spotify_pick_cover_image,
+            spotify::helper::spotify_helper_start,
+            spotify::helper::spotify_helper_say,
             listenbrainz::listenbrainz_has_token,
             listenbrainz::listenbrainz_set_token,
             listenbrainz::listenbrainz_clear_token,
@@ -225,6 +228,7 @@ fn main() {
             // and this webview's name may be shared with other apps.
             if let tauri::RunEvent::Exit = event {
                 equaliser::finish(&app.state::<equaliser::Equaliser>());
+                spotify::helper::finish(&app.state::<spotify::helper::Helper>());
             }
         });
 }

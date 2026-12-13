@@ -43,14 +43,16 @@ import {
   whyUnplayable,
 } from '@/core/spotify/playable';
 import { errorText } from '@/core/utils/errorText';
+import { spotifyPlayerClass, type SpotifyPlayer, type SpotifyPlayerState } from './spotifySdk';
 
 /**
  * Spotify playback through the Web Playback SDK.
  *
  * The SDK turns this app into a Spotify device: audio comes out of Groovium
- * rather than out of a separate Spotify client. That needs Premium and Widevine
- * (verified present in WebView2; WKWebView on macOS has none, so this provider
- * will not work there).
+ * rather than out of a separate Spotify client. That needs Premium, and a
+ * webview with DRM: WebView2 has Widevine and WKWebView has FairPlay, which the
+ * SDK plays through as well. WebKitGTK has neither, so on Linux the SDK runs in
+ * a process of its own behind the same shape (`spotifySdk.ts`).
  *
  * The interesting part of this file is what it did NOT require: `AudioProvider`
  * in `src/core/types/provider.ts` is unchanged. A streaming source with an
@@ -58,7 +60,6 @@ import { errorText } from '@/core/utils/errorText';
  * contract as an `HTMLAudioElement`, which is the thing Phase 1 was betting on.
  */
 
-const SDK_SCRIPT = 'https://sdk.scdn.co/spotify-player.js';
 const PLAYER_NAME = 'Groovium';
 
 /**
@@ -114,47 +115,6 @@ const ENDING_GRACE_MS = 5000;
 
 /** How long to wait for Spotify to register this app as a playback device. */
 const DEVICE_READY_TIMEOUT_MS = 10_000;
-
-/**
- * A script tag that never loads also never errors, so without a deadline a
- * blocked CDN would leave `initialize()` pending forever — and with it every
- * caller awaiting it.
- */
-const SDK_LOAD_TIMEOUT_MS = 15_000;
-
-// Minimal shape of the globals the SDK installs.
-interface SpotifyPlayerState {
-  paused: boolean;
-  /** Not in Spotify's reference, but sent — and true while the track is still arriving. */
-  loading?: boolean;
-  position: number;
-  duration: number;
-  track_window: { current_track: { uri: string; name: string } | null };
-}
-
-interface SpotifyPlayer {
-  connect(): Promise<boolean>;
-  disconnect(): void;
-  pause(): Promise<void>;
-  resume(): Promise<void>;
-  seek(positionMs: number): Promise<void>;
-  setVolume(volume: number): Promise<void>;
-  getCurrentState(): Promise<SpotifyPlayerState | null>;
-  addListener(event: string, cb: (payload: never) => void): boolean;
-}
-
-declare global {
-  interface Window {
-    onSpotifyWebPlaybackSDKReady?: () => void;
-    Spotify?: {
-      Player: new (options: {
-        name: string;
-        getOAuthToken: (cb: (token: string) => void) => void;
-        volume?: number;
-      }) => SpotifyPlayer;
-    };
-  }
-}
 
 export class SpotifyProvider extends BaseProvider {
   readonly id: SourceType = 'spotify';
@@ -364,8 +324,8 @@ export class SpotifyProvider extends BaseProvider {
     }
 
     try {
-      await loadSdk();
-      const player = new window.Spotify!.Player({
+      const Player = await spotifyPlayerClass();
+      const player = new Player({
         name: PLAYER_NAME,
         // Called on connect and again whenever the token expires. Rust refreshes
         // transparently, so this always hands back a live token.
@@ -1477,39 +1437,6 @@ export class SpotifyProvider extends BaseProvider {
       durationMs: this.durationMs,
     });
   }
-}
-
-/** Load the SDK once, resolving when it has announced itself. */
-let sdkPromise: Promise<void> | null = null;
-
-function loadSdk(): Promise<void> {
-  if (window.Spotify) return Promise.resolve();
-  if (sdkPromise) return sdkPromise;
-
-  sdkPromise = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      sdkPromise = null;
-      reject(new Error('Timed out loading the Spotify player. Check your connection.'));
-    }, SDK_LOAD_TIMEOUT_MS);
-
-    // The SDK calls this global rather than resolving anything itself.
-    window.onSpotifyWebPlaybackSDKReady = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-
-    const script = document.createElement('script');
-    script.src = SDK_SCRIPT;
-    script.async = true;
-    script.onerror = () => {
-      clearTimeout(timer);
-      sdkPromise = null;
-      reject(new Error('Could not load the Spotify player. Check your connection.'));
-    };
-    document.head.appendChild(script);
-  });
-
-  return sdkPromise;
 }
 
 function describe(error: unknown): string {
