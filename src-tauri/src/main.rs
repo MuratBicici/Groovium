@@ -23,6 +23,7 @@ mod session;
 mod shell;
 mod shortcuts;
 mod smtc;
+mod songs;
 mod spotify;
 mod taskbar;
 mod tray;
@@ -74,6 +75,7 @@ fn main() {
         .manage(library::ImportControl::default())
         .manage(library::PickedPaths::default())
         .manage(library::Opened::default())
+        .manage(songs::Songs::default())
         .manage(spotify::tokens::AccessTokenCache::default())
         .manage(spotify::helper::Helper::default())
         .manage(shell::ClickArea::default())
@@ -135,6 +137,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             visualizer::visualizer_start,
             visualizer::visualizer_stop,
+            songs::songs_address,
             library::library_load,
             library::library_pick_files,
             library::library_pick_folder,

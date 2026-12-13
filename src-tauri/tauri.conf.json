@@ -33,7 +33,7 @@
         "default-src": "'self'",
         "script-src": "'self' https://sdk.scdn.co",
         "img-src": "'self' data: asset: http://asset.localhost https://*.scdn.co https://*.spotifycdn.com",
-        "media-src": "'self' asset: http://asset.localhost blob:",
+        "media-src": "'self' asset: http://asset.localhost http://127.0.0.1:*",
         "style-src": "'self' 'unsafe-inline'",
         "connect-src": "'self' ipc: http://ipc.localhost asset: http://asset.localhost https://api.spotify.com https://*.spotify.com wss://*.spotify.com https://*.scdn.co ws://127.0.0.1:*",
         "frame-src": "'self' https://sdk.scdn.co",
