@@ -18,3 +18,8 @@ declare global {
 export function isTauri(): boolean {
   return typeof window !== 'undefined' && window.__TAURI_INTERNALS__ !== undefined;
 }
+
+/** True in the app on Linux, where the webview is WebKitGTK. */
+export function isLinuxApp(): boolean {
+  return isTauri() && /Linux/.test(navigator.userAgent);
+}

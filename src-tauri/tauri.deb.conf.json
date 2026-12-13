@@ -19,9 +19,11 @@
           "libcups2",
           "libatk-bridge2.0-0",
           "libasound2t64 | libasound2",
-          "gstreamer1.0-plugins-good"
+          "ca-certificates",
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-pulseaudio",
+          "gstreamer1.0-libav"
         ],
-        "recommends": ["gstreamer1.0-libav", "gstreamer1.0-pulseaudio | gstreamer1.0-pipewire"],
         "postInstallScript": "linux/postinst"
       }
     }
