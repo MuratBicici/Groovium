@@ -28,8 +28,10 @@ use super::RATE;
 
 pub const CHANNELS: u16 = 2;
 
-/// How much sound comes at a time: ten milliseconds, as Windows hands it over.
-const CHUNK_BYTES: u32 = RATE / 100 * CHANNELS as u32 * 4;
+/// How much sound comes at a time: 1024 frames, some 21 ms, which is how much
+/// PipeWire moves at a time by itself. Asking for less makes it, and the music
+/// with it, work in shorter steps, with less time to spare in each.
+const CHUNK_BYTES: u32 = 1024 * CHANNELS as u32 * 4;
 
 /// How long the sound server may take to let this app in.
 const CONNECT_PATIENCE: Duration = Duration::from_secs(5);
