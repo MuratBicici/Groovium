@@ -75,7 +75,10 @@ export function KnobFace({
           className={`stroke-brass-400 transition-opacity duration-150 ${carry}`}
           style={{
             opacity: needle === null ? 0 : 1,
-            transformOrigin: '50px 50px',
+            // Shares of the viewBox, as the tonearm's is: WebKit counts the page's
+            // zoom twice in a pixel origin inside an SVG.
+            transformBox: 'view-box',
+            transformOrigin: '50% 50%',
             transform: `rotate(${needle ?? 0}deg)`,
           }}
         />

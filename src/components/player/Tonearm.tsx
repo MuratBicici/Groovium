@@ -145,7 +145,10 @@ export function Tonearm({
           // Cueing on and off the record is ~22 degrees and reads as a
           // deliberate drop, so it is eased. Tracking is not: see `TRACK_STEP`.
           transition: prefersReducedMotion() || !eased ? 'none' : 'transform 300ms ease-out',
-          transformOrigin: `${px}px ${py}px`,
+          // In shares of the viewBox, not pixels: WebKit multiplies a pixel origin
+          // inside an SVG by the page's zoom once more, and with the window scaled
+          // up the arm swung out of its own viewport and vanished.
+          transformOrigin: `${(px / VIEW) * 100}% ${(py / VIEW) * 100}%`,
           // Lifted while parked: the shadow falls further from the arm.
           filter: tracking
             ? 'drop-shadow(0 1px 1px rgba(0,0,0,0.55))'
