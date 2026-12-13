@@ -24,10 +24,16 @@
 //! captures the music. Whatever the audio engine means by a process tree, it is
 //! not the parent chain, so the browser process is named rather than reached
 //! through.
+//!
+//! Linux narrows it too, to single streams (`capture_linux.rs`), and there the
+//! streams are told by whose descendant plays them.
 
 mod bands;
 #[cfg(windows)]
 pub(crate) mod capture;
+#[cfg(target_os = "linux")]
+#[path = "capture_linux.rs"]
+mod capture;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -157,16 +163,14 @@ pub fn hear(samples: &[f32]) {
 /// Where a run's number comes from. Only ever goes up.
 static NEXT_RUN: AtomicU64 = AtomicU64::new(0);
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn run(_app: &AppHandle, _turn: &AtomicU64, _mine: u64) -> Result<(), String> {
-    Err("per-process capture is a Windows interface".into())
+    Err("this app's own sound cannot be listened to on this system yet".into())
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn run(app: &AppHandle, turn: &AtomicU64, mine: u64) -> Result<(), String> {
-    let me = capture::me();
-    let webview =
-        capture::webview_of(me).ok_or_else(|| format!("no webview under {me} to listen to"))?;
+    let target = capture::target()?;
 
     let ring = Arc::new(Mutex::new(Ring::new()));
     if let Ok(mut listening) = LISTENING.lock() {
@@ -185,8 +189,19 @@ fn run(app: &AppHandle, turn: &AtomicU64, mine: u64) -> Result<(), String> {
         std::thread::spawn(move || {
             let mut spectrum = Spectrum::new();
             let mut window = Vec::with_capacity(WINDOW);
+            let mut quiet = false;
             while painting.load(Ordering::SeqCst) {
                 std::thread::sleep(FRAME);
+                // Nothing to listen to is not the same as hearing nothing: one
+                // frame to let the bars fall, then none until there is.
+                if !capture::attached() {
+                    if !quiet && app.emit(EVENT, vec![0.0_f32; BARS]).is_err() {
+                        break;
+                    }
+                    quiet = true;
+                    continue;
+                }
+                quiet = false;
                 {
                     let Ok(ring) = reader.lock() else { break };
                     ring.window(&mut window);
@@ -200,7 +215,7 @@ fn run(app: &AppHandle, turn: &AtomicU64, mine: u64) -> Result<(), String> {
 
     let writer = ring.clone();
     let result = capture::listen(
-        webview,
+        target,
         &|| turn.load(Ordering::SeqCst) == mine,
         &mut |samples| {
             let Ok(mut ring) = writer.lock() else { return };

@@ -129,6 +129,18 @@ pub fn webview_of(me: u32) -> Option<u32> {
         .map(|(pid, _, _)| pid)
 }
 
+/// Whose sound to listen to.
+pub fn target() -> Result<u32, String> {
+    let me = me();
+    webview_of(me).ok_or_else(|| format!("no webview under {me} to listen to"))
+}
+
+/// Whether there is something being listened to. Once a run has begun here there
+/// always is: the capture is aimed at a process, whether or not it is playing.
+pub const fn attached() -> bool {
+    true
+}
+
 /// Listen to `target`'s process tree, handing every buffer to `on_samples`,
 /// until `keep_going` says otherwise.
 ///

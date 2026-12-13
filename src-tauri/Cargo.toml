@@ -88,6 +88,11 @@ windows-core = "0.61"
 webview2-com = "=0.38.2"
 png = "0.18"
 
+# Listening to this app's own streams for the visualiser, on PulseAudio or on
+# PipeWire, which speaks the same interface.
+[target.'cfg(target_os = "linux")'.dependencies]
+libpulse-binding = "2"
+
 [dev-dependencies]
 # A runtime to drive the async tests with; the app gets one from Tauri.
 tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
