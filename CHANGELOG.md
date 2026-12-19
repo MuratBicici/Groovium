@@ -4,6 +4,50 @@ Newest first. Each section is the text shown in the app when it offers that
 version, so it is written to be read there: plain prose, no markup, and the
 point of the release before the detail of it.
 
+## 1.6.2 — 2026-12-19
+
+Winter has come to Groovium.
+
+Snow falls behind the deck instead of the dust. It lies on top of the window
+and settles slowly on its buttons, and a string of lights winds round the
+window's edge, the light flowing along it and quickening on the beat. It is on
+for the season, whatever the theme, and Settings › Appearance › Winter turns
+it off.
+
+An artist's page now holds all of their songs, not only their most played.
+When their most played songs end, the rest of theirs follow before infinite
+play takes over.
+
+HIGHLIGHTS
+· Winter on any theme: snow, lights round the window, frost in the corners.
+· All of an artist's songs on their page, and a shuffle of only theirs.
+· An artist's songs play on after their most played, before infinite play.
+
+ALL CHANGES
+
+Winter
+· Snow falls instead of the backdrop's dust, sixty frames a second.
+· Snow lies on the window's top edge, thinning round its corners and giving
+  out down its sides, and settles slowly on the deck's buttons, the volume
+  knob and the tonearm's pivot. Pressing a button shakes its snow off; snow
+  that has settled stays while the window is minimised.
+· A string of lights winds round the window's edge and down both sides, half
+  buried in the snow. The light flows along it, quicker on the beat.
+· Frost grows in from the window's corners.
+· With winter on the window has a clear margin round it for the snow and the
+  lights. Clicks there go through to whatever is behind, and the player stays
+  where it was on the screen when winter is turned on or off.
+· On by default; turned off in Settings › Appearance › Winter, it stays off.
+· Nothing moves when motion is turned down, and nothing is drawn while the
+  window cannot be seen.
+
+Artist pages
+· All beside Popular opens every one of the artist's songs in place, album by
+  album and then the singles; Show less closes them again.
+· Only (the artist) · shuffled plays only their songs, in a random order.
+· When their most played songs end, the rest of their songs follow, shuffled.
+  Infinite play starts only after those, and says so.
+
 ## 1.6.1 — 2026-12-11
 
 A page for every artist.

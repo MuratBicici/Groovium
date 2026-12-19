@@ -13,6 +13,19 @@ sıkıştırılmış yan cümlelerle yazılıyor; Türkçede aynı yapı, yükle
 sonunda bekleyen bir cümle demek. Kısa cümle kurun, yüklemi geciktirmeyin,
 "siz" diye hitap edin — arayüzün tamamı öyle yapıyor.
 
+## 1.6.2 — 2026-12-19
+
+Groovium'a kış geldi.
+
+Destenin arkasında toz yerine kar yağıyor. Kar, pencerenin üstünde duruyor ve
+düğmelerin üstünde yavaş yavaş birikiyor. Pencerenin kenarına bir ışık dizisi
+sarılı. Işık dizinin üzerinde akıyor, vuruşta hızlanıyor. Mevsim boyunca her
+temada açık. Kapatmak için: Ayarlar › Görünüm › Kış.
+
+Sanatçı sayfasında artık yalnızca en çok dinlenenler değil, sanatçının bütün
+şarkıları var. En çok dinlenenler bitince sanatçının diğer şarkıları çalıyor.
+Sonsuz çalma ancak onlardan sonra devreye giriyor.
+
 ## 1.6.1 — 2026-12-11
 
 Her sanatçının kendi sayfası.
