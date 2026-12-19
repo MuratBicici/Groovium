@@ -102,6 +102,12 @@ export interface Settings {
    */
   windowGlow: boolean;
   /**
+   * Winter on whatever theme is chosen: snow falling instead of the dust,
+   * snow settling on the deck's buttons, a string of lights along the top and
+   * frost in the corners. An ornament, so off until asked for.
+   */
+  winter: boolean;
+  /**
    * Stop drawing while the window cannot be seen.
    *
    * Put away to the tray, minimised, or buried under something full-screen
@@ -328,6 +334,7 @@ export const DEFAULT_SETTINGS: Settings = {
   windowBorder: false,
   visualizer: true,
   windowGlow: false,
+  winter: false,
   sleepWhenHidden: true,
   scale: 1,
   themeFromCover: false,
@@ -417,6 +424,7 @@ export async function loadSettings(): Promise<Settings> {
     settings.equaliserBands = heldBands(settings.equaliserBands);
     settings.equaliserSaved = heldSaved(settings.equaliserSaved);
     settings.lyricsOn = settings.lyricsOn === true;
+    settings.winter = settings.winter === true;
     settings.backdrop = settings.backdrop !== false;
     settings.scale = nearestScale(Number(settings.scale));
     // And the sliders, which are numbers somebody could put anything in — a

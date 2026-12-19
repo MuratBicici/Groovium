@@ -2961,3 +2961,18 @@ body {
 :root[data-motion='off'] .groove-playing-bars > i {
   height: 7px;
 }
+
+/* Winter: snow on the tonearm's pivot settling over the same minute and a
+   quarter as the snow on the buttons (`Winter.tsx`). */
+.groove-snow-settle {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: groove-snow-settle 75s ease-out both;
+}
+@keyframes groove-snow-settle {
+  from { transform: scaleY(0.05); opacity: 0.2; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .groove-snow-settle { animation: none; }
+}

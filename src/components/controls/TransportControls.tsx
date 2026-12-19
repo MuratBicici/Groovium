@@ -79,6 +79,7 @@ export function TransportControls() {
 
       <button
         type="button"
+        data-snow="round"
         aria-label={isPlaying ? t('transport.pause') : t('transport.play')}
         disabled={!hasQueue}
         onClick={() => void togglePlayPause()}
@@ -135,6 +136,7 @@ function TactileButton({
   return (
     <button
       type="button"
+      data-snow="round"
       aria-label={label}
       disabled={disabled}
       onClick={onClick}

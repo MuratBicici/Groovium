@@ -68,6 +68,7 @@ interface SettingsStore extends Settings {
   setWindowBorder: (on: boolean) => void;
   setVisualizer: (on: boolean) => void;
   setWindowGlow: (on: boolean) => void;
+  setWinter: (on: boolean) => void;
   setSleepWhenHidden: (on: boolean) => void;
   setScale: (scale: number) => void;
   setLibraryTab: (tab: LibraryTab) => void;
@@ -366,7 +367,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => {
   const settingsNow = (): Settings => {
     const { theme, language, reduceMotion, alwaysOnTop, compact, drawerOpen, drawerSide } = get();
     const { customPrimary, customSecondary, boostContrast, windowBorder } = get();
-    const { visualizer, windowGlow, sleepWhenHidden, scale, themeFromCover } = get();
+    const { visualizer, windowGlow, winter, sleepWhenHidden, scale, themeFromCover } = get();
     const { glowStrength, glowSensitivity, glowSpeed, glowFlash, glowFlare, glowListens } = get();
     const { visualizerLook, visualizerBrightness, pickAnimation, batterySaver, batterySaverOnBattery, dropZone, volumeStyle } = get();
     const { taskbarPreview } = get();
@@ -391,6 +392,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => {
       windowBorder,
       visualizer,
       windowGlow,
+      winter,
       sleepWhenHidden,
       scale,
       themeFromCover,
@@ -498,6 +500,7 @@ export const useSettingsStore = create<SettingsStore>((set, get) => {
     setWindowBorder: (windowBorder) => commit({ windowBorder }),
     setVisualizer: (visualizer) => commit({ visualizer }),
     setWindowGlow: (windowGlow) => commit({ windowGlow }),
+    setWinter: (winter) => commit({ winter }),
     setSleepWhenHidden: (sleepWhenHidden) => commit({ sleepWhenHidden }),
     setScale: (scale) => commit({ scale: nearestScale(scale) }),
     setLibraryTab: (libraryTab) => commit({ libraryTab }),

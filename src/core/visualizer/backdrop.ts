@@ -353,6 +353,55 @@ export function drift(
   return specks;
 }
 
+/** Snow, when winter is on: the dust's specks falling instead of rising. */
+export const SNOW = {
+  /** How fast it falls, in window heights per second: at rest, and when loud. */
+  fall: 0.05,
+  fallWithLevel: 0.035,
+  /** How far it sways to the side, in widths of its air per second. */
+  sway: 0.02,
+  /** How many flakes for each speck of dust the slider asks for. */
+  perSpeck: 1.5,
+  /** How much larger a flake is than a speck. */
+  size: 1.7,
+};
+
+/**
+ * The snow a frame on: the dust's specks falling, larger ones faster as if
+ * nearer, swaying, and quicker while the music is loud or a hit surges; one
+ * that leaves the foot comes back in at the top somewhere else. In place, as
+ * `drift` is, for the same reason.
+ */
+export function snowfall(
+  specks: Speck[],
+  count: number,
+  level: number,
+  seconds: number,
+  roll: () => number,
+  surge = 0,
+): Speck[] {
+  const fall = (SNOW.fall + SNOW.fallWithLevel * Math.max(0, Math.min(1, level)) + 0.5 * Math.max(0, surge)) * seconds;
+  const largest = BACKDROP.sizeFrom + BACKDROP.sizeRange;
+  const starting = specks.length === 0;
+  if (specks.length > count) specks.length = count;
+  for (const s of specks) {
+    s.y += fall * s.pace * (0.5 + s.size / largest);
+    s.phase += seconds * 0.8;
+    s.x += Math.sin(s.phase) * SNOW.sway * seconds;
+    if (s.y > 1.02) Object.assign(s, speck(roll, -0.02));
+  }
+  while (specks.length < count) specks.push(starting ? speck(roll) : speck(roll, -0.02));
+  return specks;
+}
+
+/** How strongly a flake shows: larger ones, nearer, brighter, and more under the lamp. */
+export function flakeShows(size: number, near: number, kick: number): number {
+  const largest = BACKDROP.sizeFrom + BACKDROP.sizeRange;
+  const n = Math.max(0, Math.min(1, near));
+  const k = Math.max(0, Math.min(1, kick));
+  return Math.min(0.95, 0.3 + 0.45 * (size / largest) + 0.15 * n + 0.1 * k);
+}
+
 /**
  * How bright a speck is: faint in the dark, catching the light near the lamp
  * over the record, and a little more on a hit. `near` is nought far from the

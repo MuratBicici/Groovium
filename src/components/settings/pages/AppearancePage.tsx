@@ -23,6 +23,8 @@ export function AppearancePage({
   const windowBorder = useSettingsStore((s) => s.windowBorder);
   const setWindowBorder = useSettingsStore((s) => s.setWindowBorder);
   const scale = useSettingsStore((s) => s.scale);
+  const winter = useSettingsStore((s) => s.winter);
+  const setWinter = useSettingsStore((s) => s.setWinter);
   const setScale = useSettingsStore((s) => s.setScale);
 
   // Measured from the two chosen colours rather than assumed from either. The
@@ -118,6 +120,8 @@ export function AppearancePage({
           on={themeFromCover}
           onChange={setThemeFromCover}
         />
+        <CardDivider />
+        <Toggle label={t('settings.winter')} hint={t('settings.winterHint')} on={winter} onChange={setWinter} />
       </Group>
 
       <Group title={t('settings.window')}>

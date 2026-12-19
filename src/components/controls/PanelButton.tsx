@@ -113,6 +113,7 @@ export function PanelButton({
     <button
       ref={buttonRef}
       type="button"
+      data-snow="round"
       disabled={disabled}
       // The badge joins the label rather than being drawn and left unsaid: a
       // dot is not something a screen reader can report on its own.

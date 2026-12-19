@@ -630,6 +630,8 @@ export const tr: Partial<Record<keyof typeof en, string>> = {
     'Görev çubuğunda Groovium’un üstüne gelince ne görüneceği: pencerenin kendisi, canlı olarak, ya da şarkının kapağı, adı ve ilerlemesi. Kapakta, üstünde beklemek pencerenin sabit bir görüntüsünü gösterir.',
   'settings.taskbarPreviewWindow': 'Pencere',
   'settings.taskbarPreviewCover': 'Kapak',
+  'settings.winter': 'Kış',
+  'settings.winterHint': 'Toz yerine kar yağar, düğmelerin üstünde kar birikir, tepede ışıklar yanar, köşeler buz tutar. Bir düğmeye basınca üstündeki kar düşer.',
   'settings.windowBorder': 'Pencere çerçevesi',
   'settings.windowBorderHint': 'Vurgu renginde ince bir kenar çizgisi.',
   /** The bars behind the deck. The hint has to say what it listens to. */

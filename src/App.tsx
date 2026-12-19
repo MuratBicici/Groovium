@@ -16,6 +16,7 @@ import { DiscFlightProvider } from '@/components/player/DiscFlight';
 import { DiscHoldProvider, useCarryKind } from '@/components/player/DiscHold';
 import { Visualizer } from '@/components/player/Visualizer';
 import { Backdrop } from '@/components/player/Backdrop';
+import { Winter } from '@/components/player/Winter';
 import { WindowGlow } from '@/components/player/WindowGlow';
 import { CoverTheme } from '@/components/player/CoverTheme';
 import { SettingsPanel } from '@/components/settings/SettingsPanel';
@@ -279,6 +280,7 @@ export default function App() {
   const backdropSpeed = useSettingsStore((s) => s.backdropSpeed);
   const backdropBreath = useSettingsStore((s) => s.backdropBreath);
   const backdropDust = useSettingsStore((s) => s.backdropDust);
+  const winter = useSettingsStore((s) => s.winter);
   const windowGlow = useSettingsStore((s) => s.windowGlow);
   const glowStrength = useSettingsStore((s) => s.glowStrength);
   const glowSensitivity = useSettingsStore((s) => s.glowSensitivity);
@@ -625,6 +627,7 @@ export default function App() {
         speed={backdropSpeed}
         breath={backdropBreath}
         dust={backdropDust}
+        snow={winter && !focusing}
       />
       <Visualizer
         on={visualizer}
@@ -952,6 +955,8 @@ export default function App() {
       <EqualiserLink />
       {/* The hover hints, in the app's dress: every `title` in it is taken over. */}
       <Tooltips />
+      {/* Snow lying on the deck, the lights along the top, frost in the corners. */}
+      <Winter on={winter && !focusing} />
       {/* Out under water: the edge light answers the music, and a focus session has none. */}
       <WindowGlow
         on={windowGlow && !focusing}

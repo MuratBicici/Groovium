@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useIsPlaying, useProgressFraction } from '@/core/store';
 import { prefersReducedMotion } from '@/core/utils/motion';
+import { useSettingsStore } from '@/core/settings/store';
 import {
   ARM_LENGTH,
   INNER_GROOVE,
@@ -103,6 +104,7 @@ export function Tonearm({
   // it, so the shapes stay written in the well's frame.
   const px = PIVOT_X + PAD;
   const py = PIVOT_Y + PAD;
+  const winter = useSettingsStore((s) => s.winter);
 
   // Written onto the well rather than the svg: the svg's own left moves when it
   // is stowed, so measuring it again would compound, and React owns that
@@ -226,6 +228,18 @@ export function Tonearm({
         <circle cx={px} cy={py} r={3} fill="var(--color-brass-400)" />
         <circle cx={px - 1.5} cy={py - 1.7} r={1} fill="rgba(255,247,235,0.5)" />
       </g>
+      {/* Winter: snow on the pivot, which is the one part that does not turn,
+          so it stays on top whichever way the arm points. */}
+      {winter && (
+        <path
+          className="groove-snow-settle"
+          d={`M ${px - 7.4} ${py - 1.2} A 7.4 7.4 0 0 1 ${px + 7.4} ${py - 1.2}
+              Q ${px + 6} ${py - 9.5} ${px + 2} ${py - 10.6} Q ${px - 1} ${py - 12.2} ${px - 3.5} ${py - 10.4}
+              Q ${px - 7} ${py - 9} ${px - 7.4} ${py - 1.2} Z`}
+          fill="rgba(244,248,252,0.96)"
+          style={{ filter: 'drop-shadow(0 0.6px 0.4px rgba(0,0,0,0.3))' }}
+        />
+      )}
     </svg>
   );
 }

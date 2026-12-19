@@ -6,6 +6,9 @@ import {
   breathing,
   drift,
   ease,
+  flakeShows,
+  snowfall,
+  SNOW,
   easeColour,
   falloffStops,
   glint,
@@ -63,6 +66,7 @@ export function Backdrop({
   speed,
   breath,
   dust,
+  snow,
 }: {
   on: boolean;
   brightness: number;
@@ -70,6 +74,8 @@ export function Backdrop({
   speed: number;
   breath: number;
   dust: number;
+  /** Snow falling instead of the dust: winter's. */
+  snow: boolean;
 }) {
   const shown = useShown();
   const wheelCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -88,10 +94,10 @@ export function Backdrop({
 
   // The sliders, read each frame rather than redrawn for: dragging one should
   // change the light under the hand, not start it over.
-  const tuning = useRef({ brightness, spread, speed, breath, dust });
+  const tuning = useRef({ brightness, spread, speed, breath, dust, snow });
   useEffect(() => {
-    tuning.current = { brightness, spread, speed, breath, dust };
-  }, [brightness, spread, speed, breath, dust]);
+    tuning.current = { brightness, spread, speed, breath, dust, snow };
+  }, [brightness, spread, speed, breath, dust, snow]);
   useEffect(() => {
     playingRef.current = playing;
   }, [playing]);
@@ -184,6 +190,7 @@ export function Backdrop({
     let heardAt = heardFrames.current;
     let unheard = 0;
     let specks: Speck[] = [];
+    let snowing = tuning.current.snow;
     let last = performance.now();
     let owed = 0;
     let frame = 0;
@@ -320,9 +327,21 @@ export function Backdrop({
 
       // As many as the widest the window gets needs, so the drawer opening
       // shows dust that was already there rather than spreading the rest out.
-      const count = still ? 0 : Math.round(BACKDROP.specks * BACKDROP_TUNING.dust(t.dust) * DUST_FIELD / PLAYER_WIDTH);
-      specks = drift(specks, count, showing, seconds, Math.random, surge);
-      paintDust(ac, specks, centre, width, height, room, kick * breathe, light);
+      const count = still
+        ? 0
+        : Math.round(BACKDROP.specks * BACKDROP_TUNING.dust(t.dust) * (t.snow ? SNOW.perSpeck : 1) * DUST_FIELD / PLAYER_WIDTH);
+      // Turned on or off: the air starts over rather than dust falling or snow rising.
+      if (t.snow !== snowing) {
+        snowing = t.snow;
+        specks = [];
+      }
+      if (t.snow) {
+        specks = snowfall(specks, count, showing, seconds, Math.random, surge);
+        paintSnow(ac, specks, centre, width, height, room, kick * breathe, light);
+      } else {
+        specks = drift(specks, count, showing, seconds, Math.random, surge);
+        paintDust(ac, specks, centre, width, height, room, kick * breathe, light);
+      }
     };
 
     const due = pacer();
@@ -463,6 +482,37 @@ function paintWheel(
   context.fillStyle = fade;
   context.fillRect(0, 0, w, h);
   context.globalCompositeOperation = 'source-over';
+}
+
+/** Snow, white and soft, brighter under the lamp; grey on a light theme, where white would not show. */
+function paintSnow(
+  context: CanvasRenderingContext2D,
+  specks: readonly Speck[],
+  centre: { x: number; y: number },
+  width: number,
+  height: number,
+  room: number,
+  kick: number,
+  light: boolean,
+): void {
+  context.clearRect(0, 0, context.canvas.width, height);
+  if (specks.length === 0) return;
+  const lampX = centre.x;
+  const lampY = centre.y - height * 0.12;
+  const reach = room * 0.55;
+  context.fillStyle = light ? 'rgb(122,136,156)' : 'rgb(246,249,253)';
+  const dim = light ? 0.7 : 1;
+  for (const s of specks) {
+    const x = centre.x + (s.x - 0.5) * DUST_FIELD;
+    if (x < -6 || x > width + 6) continue;
+    const y = s.y * height;
+    const near = Math.max(0, 1 - Math.hypot(x - lampX, y - lampY) / reach);
+    context.globalAlpha = flakeShows(s.size, near, kick) * dim;
+    context.beginPath();
+    context.arc(x, y, s.size * SNOW.size, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.globalAlpha = 1;
 }
 
 /** The dust, catching the lamp over the record. */

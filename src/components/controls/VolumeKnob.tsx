@@ -389,6 +389,7 @@ export function VolumeKnob({ source, toward = 'right' }: { source?: VolumeSource
   return (
     <div
       role="slider"
+      data-snow="round"
       tabIndex={0}
       aria-label={label}
       aria-valuemin={0}

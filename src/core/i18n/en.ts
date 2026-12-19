@@ -651,6 +651,8 @@ export const en = {
     'What shows when you point at Groovium on the taskbar: the window itself, live, or the song’s cover, name and progress. With the cover, resting on it shows a still picture of the window.',
   'settings.taskbarPreviewWindow': 'Window',
   'settings.taskbarPreviewCover': 'Cover',
+  'settings.winter': 'Winter',
+  'settings.winterHint': 'Snow instead of the dust, snow settling on the buttons, lights along the top and frost in the corners. Click a button to shake its snow off.',
   'settings.windowBorder': 'Window border',
   'settings.windowBorderHint': 'A hairline around the widget in the accent colour.',
   /** The bars behind the deck. The hint has to say what it listens to. */
