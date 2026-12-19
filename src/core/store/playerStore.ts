@@ -307,6 +307,13 @@ export interface PlayerActions {
    */
   playList: (id: ContextId, tracks: TrackMetadata[], shuffle?: boolean, from?: number, fromMs?: number) => Promise<void>;
 
+  /**
+   * More songs for the list that is playing, after its own and before anything
+   * infinite play would bring: an artist's other songs, once their most
+   * played have been found to be only the start. Nothing happens if `id` is no
+   * longer the list playing, or infinite play has already taken over from it.
+   */
+  extendList: (id: ContextId, tracks: TrackMetadata[]) => void;
   /** Put a song at the end of the queue. */
   queueLast: (track: TrackMetadata) => void;
   /** Put a song at the front of the queue, to play when this one ends. */
@@ -833,17 +840,19 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
    * station: which of the two, so the notice can say so. Null for anything else
    * — the library, a single song, a radio, or the station's own picks.
    */
-  function listEnding(): 'album' | 'list' | null {
+  function listEnding(): 'album' | 'artist' | 'list' | null {
     const { id, index } = get().playback;
     if (isStationTrack(index)) return null;
     if (id.startsWith('spotify:album:')) return 'album';
+    if (id.startsWith('spotify:artist:')) return 'artist';
     if (id.startsWith('spotify:') || id.startsWith('playlist:')) return 'list';
     return null;
   }
 
   /** Say that the list is over and infinite play has taken over, so the change is not a surprise. */
-  function tellListEnded(what: 'album' | 'list'): void {
-    tellNotice(say(what === 'album' ? 'station.albumEnded' : 'station.listEnded'), 'info');
+  function tellListEnded(what: 'album' | 'artist' | 'list'): void {
+    const text = { album: 'station.albumEnded', artist: 'station.artistEnded', list: 'station.listEnded' } as const;
+    tellNotice(say(text[what]), 'info');
   }
 
   /** Whether the track at `index` was put there by the station, not by anyone. */
@@ -1337,6 +1346,22 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => {
         skipped: [],
       });
       await startTrack(0);
+    },
+
+    extendList(id, more) {
+      const { playback, stationAdded, shuffle, shuffleOrder } = get();
+      if (playback.id !== id) return;
+      if (playback.tracks.some((track) => stationAdded.includes(track.id))) return;
+      const have = new Set(playback.tracks.map((track) => track.id));
+      const fresh = more.filter((track) => !have.has(track.id));
+      if (fresh.length === 0) return;
+      // Shuffled lists keep their order whole, the new songs after it.
+      const ordered = shuffle && shuffleOrder.length === playback.tracks.length;
+      set({
+        playback: { ...playback, tracks: [...playback.tracks, ...fresh] },
+        shuffleOrder: ordered ? [...shuffleOrder, ...fresh.map((_, k) => playback.tracks.length + k)] : shuffleOrder,
+      });
+      log('info', 'playback', 'the list goes on with more of its own', { added: fresh.length });
     },
 
     queueLast(track) {

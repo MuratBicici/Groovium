@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TrackMetadata } from '@/core/types';
 import type { SpotifyAlbum, SpotifyArtist } from '@/core/providers/spotifyApi';
-import { artistsOf, closeArtist, isBy, openArtist, rankedBy, shelved, useArtistPage } from './artist';
+import { artistsOf, closeArtist, isBy, openArtist, rankedBy, restOf, shelved, songGroups, useArtistPage } from './artist';
 
 const song = (title: string, more: Partial<TrackMetadata> = {}): TrackMetadata => ({
   id: `spotify:track:${title}`,
@@ -94,5 +94,46 @@ describe('the page', () => {
     expect(useArtistPage.getState().shown?.at).not.toBe(first);
     closeArtist();
     expect(useArtistPage.getState().shown).toBeNull();
+  });
+});
+
+describe('every song of theirs', () => {
+  const song = (title: string, artistId = 'me') => ({
+    id: `spotify:track:${title}`,
+    title,
+    artist: 'Me',
+    album: '',
+    duration: 1,
+    source: 'spotify' as const,
+    artists: [{ id: artistId, name: artistId }],
+  });
+  const record = (id: string, kind: 'album' | 'single') => ({ id, name: id, artist: 'Me', trackCount: 1, kind });
+
+  it('lists albums first, each song once, then the singles on no album', () => {
+    const records = [record('new single', 'single'), record('second', 'album'), record('first', 'album'), record('old single', 'single')];
+    const songs = new Map([
+      ['new single', [song('Hit')]],
+      ['second', [song('Hit (Remastered)'), song('Deep Cut')]],
+      ['first', [song('Opener'), song('Guest Spot', 'someone else')]],
+      ['old single', [song('B-Side'), song('Opener')]],
+    ]);
+    const groups = songGroups(records, songs, 'me');
+    expect(groups.map((g) => [g.album?.id ?? 'singles', g.tracks.map((t) => t.title)])).toEqual([
+      ['second', ['Hit (Remastered)', 'Deep Cut']],
+      ['first', ['Opener']],
+      ['singles', ['B-Side']],
+    ]);
+  });
+
+  it('leaves out a record that did not answer, and an album with nothing of theirs', () => {
+    const groups = songGroups([record('lost', 'album'), record('theirs', 'album')], new Map([['theirs', [song('One')]]]), 'me');
+    expect(groups.map((g) => g.album?.id)).toEqual(['theirs']);
+  });
+
+  it('follows their most played with the rest, by name, in a new order', () => {
+    const all = ['A', 'B', 'C', 'D', 'E'].map((t) => song(t));
+    const rest = restOf([song('B'), song('d')], all, () => 0);
+    expect(rest.map((t) => t.title).sort()).toEqual(['A', 'C', 'E']);
+    expect(rest.map((t) => t.title)).not.toEqual(['A', 'C', 'E']);
   });
 });

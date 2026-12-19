@@ -234,3 +234,32 @@ describe('the queue in play', () => {
     expect(store().upNext).toEqual([]);
   });
 });
+
+describe('a list that grows while it plays', () => {
+  it('takes more songs after its own, only while it is the list playing', () => {
+    usePlayerStore.setState({
+      playback: { id: 'spotify:artist:x', tracks: [A, B], index: 0 },
+      shuffle: false,
+      shuffleOrder: [],
+      stationAdded: [],
+    });
+    usePlayerStore.getState().extendList('spotify:artist:x', [B, C, D]);
+    expect(usePlayerStore.getState().playback.tracks.map((t) => t.id)).toEqual(['a', 'b', 'c', 'd']);
+    usePlayerStore.getState().extendList('spotify:artist:other', [track('e')]);
+    expect(usePlayerStore.getState().playback.tracks).toHaveLength(4);
+  });
+
+  it('keeps a shuffled order whole, and stays out once infinite play has taken over', () => {
+    usePlayerStore.setState({
+      playback: { id: 'spotify:artist:x', tracks: [A, B], index: 1 },
+      shuffle: true,
+      shuffleOrder: [1, 0],
+      stationAdded: [],
+    });
+    usePlayerStore.getState().extendList('spotify:artist:x', [C]);
+    expect(usePlayerStore.getState().shuffleOrder).toEqual([1, 0, 2]);
+    usePlayerStore.setState({ stationAdded: ['c'] });
+    usePlayerStore.getState().extendList('spotify:artist:x', [D]);
+    expect(usePlayerStore.getState().playback.tracks).toHaveLength(3);
+  });
+});

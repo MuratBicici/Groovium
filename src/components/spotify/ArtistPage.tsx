@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ArtistRef, SpotifyAlbum, SpotifyArtist } from '@/core/providers/spotifyApi';
-import { artistFor, isBy, popularSongs, releasesOf, shelved } from '@/core/spotify/artist';
+import { allSongsOf, artistFor, isBy, popularSongs, releasesOf, restOf, shelved, type SongGroup } from '@/core/spotify/artist';
 import { readCover } from '@/core/theme/readCover';
 import type { TrackMetadata } from '@/core/types';
 import { useCurrentTrack, useIsPlaying, usePlayerStore } from '@/core/store';
 import { errorText } from '@/core/utils/errorText';
 import { useT } from '@/core/i18n';
+import { log } from '@/platform/log';
 import { Hint, TrackResult } from './SearchParts';
 import { useArtistPulse } from './artistPulse';
 
@@ -42,6 +43,7 @@ export function ArtistPage({
 }) {
   const t = useT();
   const playList = usePlayerStore((s) => s.playList);
+  const extendList = usePlayerStore((s) => s.extendList);
   const playSingle = usePlayerStore((s) => s.playSingle);
   const toggleStation = usePlayerStore((s) => s.toggleStation);
   const current = useCurrentTrack();
@@ -60,6 +62,11 @@ export function ArtistPage({
   const after = (ms: number, arrived: number) => Math.max(0, Math.round(ms - (arrived - openedAt)));
   const [problem, setProblem] = useState<{ for: string; text: string } | null>(null);
   const [glow, setGlow] = useState<{ for: string; colour: string } | null>(null);
+  /** Every song of theirs, once somebody asked for them: the list opened, or their most played put on. */
+  const [everything, setEverything] = useState<{ for: string; groups: SongGroup[] | null; failed?: string } | null>(null);
+  /** Which artist's list is open: another artist's page opens on their most played. */
+  const [allOpenFor, setAllOpenFor] = useState<string | null>(null);
+  const allOpen = allOpenFor === key;
 
   useEffect(() => {
     let live = true;
@@ -110,10 +117,46 @@ export function ArtistPage({
   const hero = useArtistPulse<HTMLDivElement>(!!who && playing && isBy(current, who));
 
   const context = `spotify:artist:${who?.id ?? key}` as const;
+  const groups = everything?.for === key ? everything.groups : null;
+  const allTracks = useMemo(() => groups?.flatMap((group) => group.tracks) ?? null, [groups]);
+
+  /** Their songs, gathered once for the page: both the list and their most played ask. */
+  const gather = (): Promise<SongGroup[] | null> => {
+    if (!who) return Promise.resolve(null);
+    if (everything?.for !== key) setEverything({ for: key, groups: null });
+    return allSongsOf(who).then(
+      (found) => {
+        setEverything((was) => (was?.for === key || !was ? { for: key, groups: found } : was));
+        return found;
+      },
+      (err: unknown) => {
+        log('warn', 'artist', 'their songs could not be gathered', err);
+        setEverything((was) => (was?.for === key || !was ? { for: key, groups: [], failed: errorText(err) } : was));
+        return null;
+      },
+    );
+  };
+
   const playFrom = (index: number) => {
     if (!tracks?.length) return;
     onPlayed();
     void playList(context, tracks, undefined, index);
+    // Their most played are only the start: the rest of their songs follow,
+    // in a new order, and infinite play only after those.
+    const popular = tracks;
+    void gather().then((found) => {
+      if (found) extendList(context, restOf(popular, found.flatMap((group) => group.tracks)));
+    });
+  };
+  /** Every song of theirs, from `index` on, or shuffled when there is none. */
+  const playAll = (index?: number) => {
+    if (!allTracks?.length) return;
+    onPlayed();
+    void playList(`${context}:all`, allTracks, index === undefined, index);
+  };
+  const toggleAll = () => {
+    if (!allOpen && !groups) void gather();
+    setAllOpenFor(allOpen ? null : key);
   };
   /** One of their best-known songs, and the station after it. */
   const radio = () => {
@@ -230,21 +273,43 @@ export function ArtistPage({
 
           {tracks && (
             <>
-              <h3 className="artist-rise mt-4 mb-1 px-1.5 text-heading font-semibold text-cream-50" style={{ animationDelay: `${songsFrom}ms` }}>
-                {t('artist.popular')}
+              <h3 className="artist-rise mt-4 mb-1 flex items-baseline justify-between gap-2 px-1.5 text-heading font-semibold text-cream-50" style={{ animationDelay: `${songsFrom}ms` }}>
+                <span>{allOpen ? t('artist.allSongs') : t('artist.popular')}</span>
+                {tracks.length > 0 && (
+                  <button
+                    type="button"
+                    aria-expanded={allOpen}
+                    onClick={toggleAll}
+                    className="text-meta font-medium tracking-wide text-brass-400 transition-colors hover:text-cream-50"
+                  >
+                    {allOpen ? t('artist.collapse') : allTracks?.length ? t('artist.allCount', { count: allTracks.length }) : t('artist.all')}
+                  </button>
+                )}
               </h3>
               {tracks.length === 0 && <ul><Hint>{t('artist.noSongs')}</Hint></ul>}
-              <ul className="artist-cascade" style={{ '--cascade-from': `${songsFrom + 60}ms` } as React.CSSProperties}>
-                {tracks.map((track, index) => (
-                  <TrackResult
-                    key={track.id}
-                    track={track}
-                    place={index + 1}
-                    playing={current?.id === track.id && playing}
-                    onPlay={() => playFrom(index)}
-                  />
-                ))}
-              </ul>
+              {!allOpen && (
+                <ul className="artist-cascade" style={{ '--cascade-from': `${songsFrom + 60}ms` } as React.CSSProperties}>
+                  {tracks.map((track, index) => (
+                    <TrackResult
+                      key={track.id}
+                      track={track}
+                      place={index + 1}
+                      playing={current?.id === track.id && playing}
+                      onPlay={() => playFrom(index)}
+                    />
+                  ))}
+                </ul>
+              )}
+              {allOpen && (
+                <AllSongs
+                  name={name}
+                  groups={groups}
+                  failed={everything?.for === key ? everything.failed : undefined}
+                  playingId={playing ? current?.id : undefined}
+                  onShuffle={() => playAll()}
+                  onPlay={(track) => playAll(allTracks?.indexOf(track))}
+                />
+              )}
             </>
           )}
 
@@ -256,6 +321,58 @@ export function ArtistPage({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Every song of theirs, under the album it is on and then the singles, opened
+ * in place of their most played; the button at the top plays only them,
+ * shuffled.
+ */
+function AllSongs({
+  name,
+  groups,
+  failed,
+  playingId,
+  onShuffle,
+  onPlay,
+}: {
+  name: string;
+  groups: SongGroup[] | null;
+  failed: string | undefined;
+  playingId: string | undefined;
+  onShuffle: () => void;
+  onPlay: (track: TrackMetadata) => void;
+}) {
+  const t = useT();
+  if (!groups) return <ul><Hint>{t('artist.gathering')}</Hint></ul>;
+  if (failed) return <ul><Hint>{failed}</Hint></ul>;
+  if (groups.length === 0) return <ul><Hint>{t('artist.noSongs')}</Hint></ul>;
+  return (
+    <div className="artist-songs">
+      <button
+        type="button"
+        onClick={onShuffle}
+        className="mx-1.5 mt-0.5 mb-1 flex max-w-[calc(100%-12px)] items-center gap-1.5 rounded-full bg-brass-600 px-3 py-1 text-meta font-semibold text-on-accent transition-colors hover:bg-brass-500"
+      >
+        <svg viewBox="0 0 16 16" className="h-3 w-3 shrink-0" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2 4h2.5c3 0 4 8 7 8H14M12 10l2 2-2 2M2 12h2.5c1.2 0 2-1.2 2.7-2.6M9.3 6.6C10 5.2 10.8 4 12 4h2M12 2l2 2-2 2" />
+        </svg>
+        <span className="truncate">{t('artist.shuffleOnly', { name })}</span>
+      </button>
+      {groups.map((group) => (
+        <section key={group.album?.id ?? 'singles'}>
+          <h4 className="mt-2.5 mb-0.5 truncate px-1.5 text-label font-medium tracking-[0.14em] text-brass-400/85 uppercase">
+            {group.album ? [group.album.name, group.album.year].filter(Boolean).join(' · ') : t('artist.singles')}
+          </h4>
+          <ul>
+            {group.tracks.map((track) => (
+              <TrackResult key={track.id} track={track} playing={playingId === track.id} onPlay={() => onPlay(track)} />
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

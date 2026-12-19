@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import {
+  albumTracks,
   artistById,
   artistNamed,
   artistReleases,
@@ -74,6 +75,7 @@ function keeper<T>() {
 const artists = keeper<SpotifyArtist | null>();
 const popular = keeper<TrackMetadata[]>();
 const releases = keeper<SpotifyAlbum[]>();
+const everything = keeper<SongGroup[]>();
 
 /** The artist a page is for, from an id or, failing one, a name. */
 export function artistFor(ref: ArtistRef): Promise<SpotifyArtist | null> {
@@ -93,6 +95,78 @@ export function popularSongs(artist: SpotifyArtist): Promise<TrackMetadata[]> {
 /** Their albums and singles, newest first. */
 export function releasesOf(artist: SpotifyArtist): Promise<SpotifyAlbum[]> {
   return releases(artist.id, () => artistReleases(artist.id));
+}
+
+/** Their songs under one heading on their page: an album's, or the singles'. */
+export interface SongGroup {
+  /** The album they are on, or nothing for the songs that came out as singles. */
+  album: SpotifyAlbum | null;
+  tracks: TrackMetadata[];
+}
+
+/**
+ * Every song of theirs, album by album, then the singles that are on none of
+ * the albums.
+ *
+ * Spotify has no list of an artist's songs; their records' own songs are the
+ * nearest thing, so one request for each record, which the request gates
+ * spread over a few seconds. A record that does not answer is left out and
+ * said so in the log; only when none answers is it a failure.
+ */
+export function allSongsOf(artist: SpotifyArtist): Promise<SongGroup[]> {
+  return everything(artist.id, async () => {
+    const records = await releasesOf(artist);
+    const answers = await Promise.allSettled(records.map((record) => albumTracks(record)));
+    const songs = new Map<string, TrackMetadata[]>();
+    answers.forEach((answer, at) => {
+      const record = records[at];
+      if (!record) return;
+      if (answer.status === 'fulfilled') songs.set(record.id, answer.value);
+      else log('warn', 'artist', 'a record\'s songs did not come', { record: record.name, error: answer.reason });
+    });
+    if (records.length > 0 && songs.size === 0) {
+      const first = answers.find((answer) => answer.status === 'rejected');
+      throw first?.status === 'rejected' ? first.reason : new Error('No record of theirs answered.');
+    }
+    return songGroups(records, songs, artist.id);
+  });
+}
+
+/**
+ * Records' songs as their page lists them: albums first, each song once —
+ * under the first album it is on, or among the singles if it is on none —
+ * and only the songs this artist is on, not every song of a compilation.
+ */
+export function songGroups(
+  records: readonly SpotifyAlbum[],
+  songs: ReadonlyMap<string, readonly TrackMetadata[]>,
+  artistId: string,
+): SongGroup[] {
+  const seen = new Set<string>();
+  const fresh = (record: SpotifyAlbum) =>
+    (songs.get(record.id) ?? []).filter((song) => {
+      if (song.artists && !song.artists.some((a) => a.id === artistId)) return false;
+      const key = normalize(song.title);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  const { albums, singles } = shelved(records);
+  const groups: SongGroup[] = albums.map((album) => ({ album, tracks: fresh(album) })).filter((g) => g.tracks.length > 0);
+  const loose = singles.flatMap(fresh);
+  if (loose.length > 0) groups.push({ album: null, tracks: loose });
+  return groups;
+}
+
+/** Their songs that are not among `played`, by name, in a new order each time. */
+export function restOf(played: readonly TrackMetadata[], all: readonly TrackMetadata[], random = Math.random): TrackMetadata[] {
+  const known = new Set(played.map((song) => normalize(song.title)));
+  const rest = all.filter((song) => !known.has(normalize(song.title)));
+  for (let i = rest.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [rest[i], rest[j]] = [rest[j] as TrackMetadata, rest[i] as TrackMetadata];
+  }
+  return rest;
 }
 
 /**

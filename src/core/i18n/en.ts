@@ -349,6 +349,12 @@ export const en = {
   'artist.playPopular': 'Play popular',
   'artist.radio': 'Artist radio',
   'artist.radioHint': 'Starts with one of their best-known songs, with infinite play on',
+  'artist.all': 'All',
+  'artist.allCount': 'All ({count})',
+  'artist.allSongs': 'All songs',
+  'artist.collapse': 'Show less',
+  'artist.shuffleOnly': 'Only {name} · shuffled',
+  'artist.gathering': 'Gathering their songs…',
   'artist.popular': 'Popular',
   'artist.albums': 'Albums',
   'artist.singles': 'Singles',
@@ -537,6 +543,7 @@ export const en = {
 
   // Infinite play setup
   'station.listEnded': 'The playlist has ended. Infinite play carries on with songs like it.',
+  'station.artistEnded': "The artist's songs have ended. Infinite play carries on with songs like them.",
   'station.albumEnded': 'The album has ended. Infinite play carries on with songs like it.',
   'station.heading': 'ListenBrainz',
   'station.dialog': 'Connect ListenBrainz',
