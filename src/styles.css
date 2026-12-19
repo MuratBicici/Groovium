@@ -2976,3 +2976,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .groove-snow-settle { animation: none; }
 }
+
+/* Winter's margin round the shell (`setWindowFrame`): the window is that much
+   larger, transparent, and the shell sits that far in. */
+html[data-frame] #root {
+  box-sizing: border-box;
+  padding: var(--frame-top, 0px) var(--frame-side, 0px) 0;
+}

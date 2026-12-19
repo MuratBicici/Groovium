@@ -81,7 +81,7 @@ import { syncTrayLabels } from '@/platform/tray';
 import { startTaskbarSync } from '@/platform/taskbar';
 import { startTaskbarPreview } from '@/platform/taskbarPreview';
 import { startMediaControls } from '@/platform/mediaControls';
-import { PLAYER_WIDTH, setWindowZoom } from '@/platform/window';
+import { NO_FRAME, PLAYER_WIDTH, setWindowFrame, setWindowZoom, WINTER_FRAME } from '@/platform/window';
 
 const PANEL_IDS = {
   settings: 'groovium-settings',
@@ -363,6 +363,13 @@ export default function App() {
   }, [swapping, chosenSide]);
   /** The progress bar, which the compact lyrics' timing strip sits over. */
   const progressRef = useRef<HTMLDivElement | null>(null);
+  // Winter's margin round the shell, said before the window is first sized
+  // (this runs before `useShellSize`'s own effects), so the first size
+  // already has it and nothing moves to make room for it later.
+  useEffect(() => {
+    if (!settingsReady) return;
+    void setWindowFrame(winter ? WINTER_FRAME : NO_FRAME);
+  }, [settingsReady, winter]);
   const { shellRef, stageRef, trackRef, bottomRef, drawerPresent } = useShellSize(
     compact,
     wide,

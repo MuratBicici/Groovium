@@ -183,6 +183,12 @@ pub fn place_changed(app: &AppHandle) {
 /// window was restored in.
 static PLAYER_LEFT: Mutex<Option<bool>> = Mutex::new(None);
 
+/// The transparent margin round the shell, in physical pixels, as the last
+/// placement left it: on each side, and above. Winter's snow and lights are
+/// drawn in it. `None` until the first placement, which takes the margin it is
+/// given as the one the window was restored with.
+static FRAME: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+
 /// Where the window goes, and how wide, so that the player does not move.
 ///
 /// Physical pixels throughout. `at_x` and `client_w` are the window as it is;
@@ -194,6 +200,7 @@ static PLAYER_LEFT: Mutex<Option<bool>> = Mutex::new(None);
 /// The player is at the window's right with the drawer on the left and at its
 /// left with the drawer on the right, so its place on screen is read from the
 /// window as it is, and the window is put round it as it will be.
+#[cfg(test)]
 pub(crate) fn placed(
     at_x: i32,
     client_w: i32,
@@ -203,9 +210,27 @@ pub(crate) fn placed(
     reach: i32,
     player: i32,
 ) -> (i32, i32) {
-    let player_x = at_x + if was_left { client_w - player } else { 0 };
+    placed_in_frame(at_x, client_w, was_left, left, webview_w, reach, player, 0, 0)
+}
+
+/// `placed`, with a transparent margin of `margin` either side of the shell,
+/// which was `margin_was` before: the player keeps its place on screen while
+/// the margin round it comes or goes. `webview_w` includes both margins.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn placed_in_frame(
+    at_x: i32,
+    client_w: i32,
+    was_left: bool,
+    left: bool,
+    webview_w: i32,
+    reach: i32,
+    player: i32,
+    margin_was: i32,
+    margin: i32,
+) -> (i32, i32) {
+    let player_x = at_x + margin_was + if was_left { client_w - 2 * margin_was - player } else { 0 };
     let width = (webview_w - reach).max(1);
-    let x = player_x - if left { width - player } else { 0 };
+    let x = player_x - margin - if left { width - 2 * margin - player } else { 0 };
     (x, width)
 }
 
@@ -226,8 +251,12 @@ pub(crate) fn placed(
 /// the window is put round it on its new side.
 ///
 /// Logical pixels in, already multiplied by the page's zoom. `side` is `left`
-/// or `right`; `player` is the player's width.
+/// or `right`; `player` is the player's width. `margin` and `top` are the
+/// transparent margin round the shell — either side, and above — which winter
+/// draws in; when they change, the window moves by the difference, so the
+/// shell stays where it is on screen. Both are in `width` and `height` already.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub fn place_window(
     window: Window,
     width: f64,
@@ -235,6 +264,8 @@ pub fn place_window(
     reach: f64,
     side: String,
     player: f64,
+    margin: Option<f64>,
+    top: Option<f64>,
 ) -> Result<(), String> {
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
     let px = |v: f64| (v * scale).round() as i32;
@@ -247,6 +278,14 @@ pub fn place_window(
     // whole page, as it did before.
     let reach = if cfg!(windows) { reach.max(0.0) } else { 0.0 };
     let h = px(height).max(1);
+    let frame = (px(margin.unwrap_or(0.0).max(0.0)), px(top.unwrap_or(0.0).max(0.0)));
+    let (margin_was, top_was) = {
+        let last = FRAME.lock().unwrap_or_else(|e| e.into_inner());
+        last.unwrap_or(frame)
+    };
+    let (margin_px, top_px) = frame;
+    // Down by what the margin above shrank, up by what it grew.
+    let lift = top_was - top_px;
 
     #[cfg(windows)]
     {
@@ -268,7 +307,7 @@ pub fn place_window(
             };
             unsafe { GetWindowPlacement(hwnd, &mut placement) }.map_err(|e| e.to_string())?;
             let normal = placement.rcNormalPosition;
-            let (x, w) = placed(
+            let (x, w) = placed_in_frame(
                 normal.left,
                 normal.right - normal.left,
                 was_left,
@@ -276,12 +315,14 @@ pub fn place_window(
                 px(width),
                 px(reach),
                 px(player),
+                margin_was,
+                margin_px,
             );
             placement.rcNormalPosition = RECT {
                 left: x,
-                top: normal.top,
+                top: normal.top + lift,
                 right: x + w,
-                bottom: normal.top + h,
+                bottom: normal.top + lift + h,
             };
             wry::set_left_reach(reach);
             unsafe { SetWindowPlacement(hwnd, &placement) }.map_err(|e| e.to_string())?;
@@ -289,7 +330,7 @@ pub fn place_window(
             let mut now = RECT::default();
             unsafe { GetWindowRect(hwnd, &mut now) }.map_err(|e| e.to_string())?;
             let (old_w, old_h) = (now.right - now.left, now.bottom - now.top);
-            let (x, w) = placed(
+            let (x, w) = placed_in_frame(
                 now.left,
                 old_w,
                 was_left,
@@ -297,11 +338,13 @@ pub fn place_window(
                 px(width),
                 px(reach),
                 px(player),
+                margin_was,
+                margin_px,
             );
             let reach_before = wry::set_left_reach(reach);
             // Just after a frame, so the move and the resize land before the next.
             let _ = unsafe { DwmFlush() };
-            unsafe { SetWindowPos(hwnd, None, x, now.top, w, h, SWP_NOZORDER | SWP_NOACTIVATE) }
+            unsafe { SetWindowPos(hwnd, None, x, now.top + lift, w, h, SWP_NOZORDER | SWP_NOACTIVATE) }
                 .map_err(|e| e.to_string())?;
             // A window that keeps its size gets no WM_SIZE, and it is in WM_SIZE
             // that the webview takes up its reach. Changing sides while shut
@@ -325,7 +368,7 @@ pub fn place_window(
         use tauri::{PhysicalPosition, PhysicalSize};
         let at = window.outer_position().map_err(|e| e.to_string())?;
         let size = window.outer_size().map_err(|e| e.to_string())?;
-        let (x, w) = placed(
+        let (x, w) = placed_in_frame(
             at.x,
             size.width as i32,
             was_left,
@@ -333,16 +376,19 @@ pub fn place_window(
             px(width),
             0,
             px(player),
+            margin_was,
+            margin_px,
         );
         window
             .set_size(PhysicalSize::new(w.max(1) as u32, h as u32))
             .map_err(|e| e.to_string())?;
         window
-            .set_position(PhysicalPosition::new(x, at.y))
+            .set_position(PhysicalPosition::new(x, at.y + lift))
             .map_err(|e| e.to_string())?;
     }
 
     *PLAYER_LEFT.lock().unwrap_or_else(|e| e.into_inner()) = Some(left);
+    *FRAME.lock().unwrap_or_else(|e| e.into_inner()) = Some(frame);
     Ok(())
 }
 
@@ -794,6 +840,34 @@ mod tests {
         assert_eq!(
             placed(300, PAGE, false, false, PLAYER, 0, PLAYER),
             (300, PLAYER)
+        );
+    }
+
+    #[test]
+    fn a_margin_coming_keeps_the_player_where_it_is() {
+        // On the right at 300: a margin of 16 either side, the window starts 16 sooner.
+        assert_eq!(
+            placed_in_frame(300, PLAYER, false, false, PLAYER + 32, 0, PLAYER, 0, 16),
+            (284, PLAYER + 32)
+        );
+        // Shut on the left at 780: the same.
+        assert_eq!(
+            placed_in_frame(780, PLAYER, true, true, PAGE + 32, DRAWER, PLAYER, 0, 16),
+            (764, PLAYER + 32)
+        );
+        // And going again, back to where it was.
+        assert_eq!(
+            placed_in_frame(764, PLAYER + 32, true, true, PAGE, DRAWER, PLAYER, 16, 0),
+            (780, PLAYER)
+        );
+    }
+
+    #[test]
+    fn with_a_margin_the_drawer_still_opens_leftwards_round_the_player() {
+        // Narrow at 764 with a margin of 16: the player at 780..1120 stays.
+        assert_eq!(
+            placed_in_frame(764, PLAYER + 32, true, true, PAGE + 32, 0, PLAYER, 16, 16),
+            (84, PAGE + 32)
         );
     }
 

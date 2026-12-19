@@ -109,6 +109,66 @@ export interface Placement {
   reach: number;
 }
 
+/**
+ * The transparent margin round the shell, in the page's pixels: either side,
+ * and above. Nothing at all unless winter is on, which draws its snow and
+ * lights in it (`Winter.tsx`); the page puts the shell that far in
+ * (`html[data-frame]`), the window grows by it, and it takes no clicks.
+ */
+export interface Frame {
+  side: number;
+  top: number;
+}
+
+export const NO_FRAME: Frame = { side: 0, top: 0 };
+/** Winter's: room above for the snow and the string of lights, and either side for the lights coming down. */
+export const WINTER_FRAME: Frame = { side: 16, top: 32 };
+
+let frame: Frame = NO_FRAME;
+
+/** The margin round the shell just now. */
+export function windowFrame(): Frame {
+  return frame;
+}
+
+/**
+ * Put a margin round the shell, or take it away: the page moves the shell in,
+ * the window grows round it and moves by the same amount, so the shell stays
+ * where it is on screen. The first call, before anything has been sized, only
+ * says what the margin is.
+ */
+export function setWindowFrame(next: Frame): Promise<void> {
+  const root = typeof document === 'undefined' ? null : document.documentElement;
+  if (!isTauri()) {
+    frame = next;
+    paintFrame(root, next);
+    return Promise.resolve();
+  }
+  return inOrder(async () => {
+    if (next.side === frame.side && next.top === frame.top) return;
+    frame = next;
+    paintFrame(root, next);
+    if (lastSize) await applySize(lastSize.width, lastSize.height, lastSize.place);
+    if (lastArea !== undefined) {
+      clickable = 'unknown';
+      await applyArea(lastArea);
+    }
+  });
+}
+
+function paintFrame(root: HTMLElement | null, next: Frame): void {
+  if (!root) return;
+  if (next.side === 0 && next.top === 0) {
+    delete root.dataset.frame;
+    root.style.removeProperty('--frame-side');
+    root.style.removeProperty('--frame-top');
+    return;
+  }
+  root.dataset.frame = '';
+  root.style.setProperty('--frame-side', `${next.side}px`);
+  root.style.setProperty('--frame-top', `${next.top}px`);
+}
+
 /** The placement the window is in now, for the clickable area and for a zoom. */
 let placed: Placement = { side: 'right', reach: 0 };
 
@@ -183,6 +243,15 @@ async function applyArea(
   // The whole of what is shown is the same as all of it.
   const shown = lastSize ? lastSize.width - placed.reach : Infinity;
   if (rect && rect.width > 0 && rect.x <= 0 && rect.x + rect.width >= shown) rect = null;
+  // With a margin round the shell, "all of it" is the shell and not the
+  // margin, and everything asked for sits that far in.
+  if (frame.side > 0 || frame.top > 0) {
+    const whole = { x: 0, y: 0, width: shown === Infinity ? 0 : shown, height: lastSize?.height ?? 0 };
+    const inner = rect ?? whole;
+    rect = inner.width > 0 || inner.height > 0
+      ? { x: inner.x + frame.side, y: inner.y + frame.top, width: inner.width, height: inner.height }
+      : { x: 0, y: 0, width: 0, height: 0 };
+  }
   const scaled = rect && {
     x: rect.x * zoom,
     y: rect.y * zoom,
@@ -238,8 +307,9 @@ export function setWindowSize(width: number, height: number, place: Placement): 
 }
 
 async function applySize(width: number, height: number, place: Placement): Promise<void> {
-  const w = Math.round(width * zoom);
-  const h = Math.round(height * zoom);
+  // The margin round the shell is the window's as well: either side, and above.
+  const w = Math.round((width + 2 * frame.side) * zoom);
+  const h = Math.round((height + frame.top) * zoom);
 
   try {
     const { invoke } = await import('@tauri-apps/api/core');
@@ -249,6 +319,8 @@ async function applySize(width: number, height: number, place: Placement): Promi
       reach: Math.round(place.reach * zoom),
       side: place.side,
       player: Math.round(PLAYER_WIDTH * zoom),
+      margin: Math.round(frame.side * zoom),
+      top: Math.round(frame.top * zoom),
     });
     placed = place;
     return;
