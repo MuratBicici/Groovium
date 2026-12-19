@@ -110,6 +110,12 @@ pub struct Settings {
     /// to the shape of the app rather than something added to it.
     #[serde(default)]
     pub window_glow: bool,
+    /// Winter over whatever theme is chosen: snow instead of the dust, snow on
+    /// the window and its buttons, lights round its edge. An ornament, so off
+    /// unless asked for — and here, like every other field, or a save through
+    /// this struct would quietly drop it and winter would end with every launch.
+    #[serde(default)]
+    pub winter: bool,
     /// Stop drawing while the window cannot be seen: in the tray, minimised,
     /// or buried under something full-screen.
     ///
@@ -275,6 +281,7 @@ impl Default for Settings {
             window_border: false,
             visualizer: on_unless_turned_off(),
             window_glow: false,
+            winter: false,
             sleep_when_hidden: true,
             scale: as_designed(),
             theme_from_cover: false,
@@ -534,6 +541,7 @@ mod tests {
             window_border: false,
             visualizer: true,
             window_glow: true,
+            winter: true,
             sleep_when_hidden: false,
             scale: 1.25,
             theme_from_cover: true,
@@ -578,6 +586,7 @@ mod tests {
         assert!(written.contains(r#""spotifyScopes":"xyz""#));
         assert!(written.contains(r#""theme":"prussian-blue""#));
         assert!(written.contains(r#""reduceMotion":true"#));
+        assert!(written.contains(r#""winter":true"#));
         assert!(written.contains(r#""compact":true"#));
         assert!(written.contains(r#""drawerOpen":true"#));
         // Two hashes: the value itself contains `"#`, which closes an
