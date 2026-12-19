@@ -3,6 +3,7 @@ import { levelFrom, watchBars } from '@/core/visualizer';
 import { usePlayerStore } from '@/core/store';
 import { prefersReducedMotion } from '@/core/utils/motion';
 import { useShown } from '@/platform/shown';
+import { DRAWER_WIDTH, PLAYER_WIDTH } from '@/platform/window';
 import { BULB_COLOURS, bulbsAlong, capDepth, settled, twinkle } from './snowAndLights';
 
 /**
@@ -17,8 +18,11 @@ import { BULB_COLOURS, bulbsAlong, capDepth, settled, twinkle } from './snowAndL
  * snow hidden rather than drawn on top of what covers it. Pressing one shakes
  * its snow off, and it starts settling again.
  *
- * Drawn about thirty times a second, sixty while snow is falling off a button;
- * nothing at all while the window is not shown.
+ * Drawn about thirty times a second while nothing moves, and on every frame
+ * while something does — a drawer opening carries the buttons along, and snow
+ * drawn a frame late slid behind them — or snow is falling off a button;
+ * nothing at all while the window is not shown. How deep it lies is kept
+ * while the window is away, so it is still there when it comes back.
  */
 
 /** How long snow takes to settle to its full depth, in seconds. */
@@ -49,6 +53,15 @@ interface Crumb {
 export function Winter({ on }: { on: boolean }) {
   const shown = useShown();
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  /** How deep it lies on each button and along the top, kept across the window being put away. */
+  const lying = useRef(new WeakMap<HTMLElement, Lying>());
+  const edge = useRef<Lying>({ depth: 0, covered: false, seed: 0.7 });
+  useEffect(() => {
+    if (on) return;
+    // Turned off, it melts: turned on again, it starts settling afresh.
+    lying.current = new WeakMap();
+    edge.current = { depth: 0, covered: false, seed: 0.7 };
+  }, [on]);
   const playing = usePlayerStore((s) => s.playbackState === 'PLAYING');
   const playingRef = useRef(playing);
   useEffect(() => {
@@ -79,26 +92,33 @@ export function Winter({ on }: { on: boolean }) {
     const g = c.getContext('2d');
     if (!g) return;
     const still = prefersReducedMotion();
-    const shell = c.parentElement;
+    const shell = c.parentElement?.parentElement;
     if (!shell) return;
 
-    const lying = new WeakMap<HTMLElement, Lying>();
+    const deep = lying.current;
+    const top = edge.current;
+    if (still) top.depth = 6;
     let marked: HTMLElement[] = [];
     let foundAt = -Infinity;
     let coveredAt = -Infinity;
     let topCovered = false;
-    const edge: Lying = { depth: still ? 6 : 0, covered: false, seed: 0.7 };
     const crumbs: Crumb[] = [];
-    let frost: HTMLCanvasElement | null = null;
+    let frost: (HTMLCanvasElement | undefined)[] = [];
     let frostFor = '';
     let last = performance.now();
     let drawnAt = 0;
+    /** Where everything was when last drawn, so a frame where something moved is never skipped. */
+    let placed = '';
+    /** The backing store's size, in CSS pixels: as wide as the window ever gets, and only ever grown. */
+    let storeWidth = 0;
+    let storeHeight = 0;
+    let storeDpr = 0;
     let frame = 0;
 
     const shake = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-snow]') : null;
       if (!target) return;
-      const snow = lying.get(target);
+      const snow = deep.get(target);
       if (!snow || snow.depth < 0.5 || still) {
         if (snow) snow.depth = 0;
         return;
@@ -122,70 +142,100 @@ export function Winter({ on }: { on: boolean }) {
 
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
-      // Thirty a second is plenty for snow settling; sixty while it falls off.
-      if (crumbs.length === 0 && now - drawnAt < 32) return;
-      drawnAt = now;
-      const seconds = Math.min(0.1, (now - last) / 1000);
-      last = now;
-
       const box = shell.getBoundingClientRect();
       const width = shell.clientWidth;
       const height = shell.clientHeight;
       if (width === 0 || height === 0) return;
-      // The page may be zoomed: rectangles come in the window's pixels, drawing is in the shell's.
-      const per = width / box.width;
-      const dpr = window.devicePixelRatio || 1;
-      if (c.width !== Math.round(width * dpr) || c.height !== Math.round(height * dpr)) {
-        c.width = Math.round(width * dpr);
-        c.height = Math.round(height * dpr);
-      }
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, width, height);
-      const light = document.documentElement.dataset.ground === 'light';
-      const snowColour = light ? 'rgba(255,255,255,0.98)' : 'rgba(244,248,252,0.96)';
-      const snowShade = light ? 'rgba(90,105,125,0.35)' : 'rgba(0,0,0,0.25)';
-
       if (now - foundAt > FIND_EVERY_MS) {
         foundAt = now;
         marked = [...shell.querySelectorAll<HTMLElement>('[data-snow]')];
       }
+      const rects = marked.map((el) => el.getBoundingClientRect());
+      const where = `${box.left},${box.top},${width},${height}|${rects
+        .map((r) => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}`)
+        .join('|')}`;
+      const moved = where !== placed;
+      // Thirty a second is plenty for snow settling; every frame while
+      // something moves or snow falls off.
+      if (!moved && crumbs.length === 0 && now - drawnAt < 32) return;
+      placed = where;
+      drawnAt = now;
+      const seconds = Math.min(0.1, (now - last) / 1000);
+      last = now;
+
+      // The page may be zoomed: rectangles come in the window's pixels, drawing is in the shell's.
+      const per = width / box.width;
+      const dpr = window.devicePixelRatio || 1;
+      // Made as large as the window gets, once, and grown only: made again on
+      // every frame of a drawer opening, it was a fresh backing store a frame,
+      // and stretched to the new size in between, which is what slid.
+      const needWidth = Math.max(width, PLAYER_WIDTH + DRAWER_WIDTH);
+      if (needWidth > storeWidth || height > storeHeight || dpr !== storeDpr) {
+        storeWidth = Math.max(storeWidth, needWidth);
+        storeHeight = Math.max(storeHeight, height);
+        storeDpr = dpr;
+        c.width = Math.ceil(storeWidth * dpr);
+        c.height = Math.ceil(storeHeight * dpr);
+        c.style.width = `${storeWidth}px`;
+        c.style.height = `${storeHeight}px`;
+      }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, storeWidth, storeHeight);
+      const light = document.documentElement.dataset.ground === 'light';
+      const snowColour = light ? 'rgba(255,255,255,0.98)' : 'rgba(244,248,252,0.96)';
+      const snowShade = light ? 'rgba(90,105,125,0.35)' : 'rgba(0,0,0,0.25)';
+
       const lookAgain = now - coveredAt > COVER_EVERY_MS;
       if (lookAgain) coveredAt = now;
 
-      // Frost first, under the rest: drawn once for the size, then copied.
-      const frostKey = `${width}x${height}/${light}`;
+      // Frost first, under the rest: each corner drawn once, then put in its place.
+      const frostKey = `${dpr}/${light}`;
       if (frostKey !== frostFor) {
         frostFor = frostKey;
-        frost = paintFrost(width, height, dpr, light);
+        frost = [0, 1, 2, 3].map((k) => paintFrostCorner(k, dpr, light));
       }
-      if (frost) g.drawImage(frost, 0, 0, width, height);
+      const corners: [number, number, number, number][] = [
+        [0, 0, 1, 1],
+        [width, 0, -1, 1],
+        [0, height, 1, -1],
+        [width, height, -1, -1],
+      ];
+      corners.forEach(([cx, cy, sx, sy], k) => {
+        const piece = frost[k];
+        if (!piece) return;
+        g.save();
+        g.translate(cx, cy);
+        g.scale(sx, sy);
+        g.drawImage(piece, 0, 0, FROST_SIZE, FROST_SIZE);
+        g.restore();
+      });
 
       // Along the top edge, under the lights.
       if (lookAgain) {
         const hit = document.elementFromPoint(box.left + box.width / 2, box.top + 3);
         topCovered = !!hit && !hit.closest('header');
       }
-      edge.depth = settled(edge.depth, 6, seconds, still ? 0 : SETTLE_SECONDS);
+      top.depth = settled(top.depth, 6, seconds, still ? 0 : SETTLE_SECONDS);
       if (!topCovered) {
         const radius = parseFloat(getComputedStyle(shell).borderTopLeftRadius) || 18;
         g.save();
         g.beginPath();
         g.roundRect(0, 0, width, height, radius);
         g.clip();
-        bumps(g, 0, edge.depth + 0.5, width, edge.depth, edge.seed, snowColour);
+        bumps(g, 0, top.depth + 0.5, width, top.depth, top.seed, snowColour);
         g.restore();
         lights(g, width, now / 1000, heard.current, playingRef.current, still);
       }
       heard.current.kick *= Math.exp(-seconds / 0.3);
 
-      for (const el of marked) {
-        let snow = lying.get(el);
+      marked.forEach((el, at) => {
+        let snow = deep.get(el);
         if (!snow) {
           snow = { depth: still ? Infinity : 0, covered: false, seed: Math.random() * 10 };
-          lying.set(el, snow);
+          deep.set(el, snow);
         }
-        const rect = el.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) continue;
+        const rect = rects[at];
+        if (!rect || rect.width === 0 || rect.height === 0) return;
         const x = (rect.left - box.left) * per;
         const y = (rect.top - box.top) * per;
         const w = rect.width * per;
@@ -197,10 +247,10 @@ export function Winter({ on }: { on: boolean }) {
           const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + Math.min(4, rect.height / 3));
           snow.covered = !hit || !el.contains(hit);
         }
-        if (snow.covered || snow.depth < 0.3) continue;
+        if (snow.covered || snow.depth < 0.3) return;
         if (round) roundCap(g, x + w / 2, y + h / 2, Math.min(w, h) / 2, snow.depth, snow.seed, snowColour, snowShade);
         else bumps(g, x + 3, y + 0.5, w - 6, snow.depth, snow.seed, snowColour);
-      }
+      });
 
       for (let i = crumbs.length - 1; i >= 0; i -= 1) {
         const p = crumbs[i] as Crumb;
@@ -229,12 +279,15 @@ export function Winter({ on }: { on: boolean }) {
   }, [on, shown]);
 
   if (!on) return null;
+  // Pinned to the corner of a box over the shell that clips it, as the
+  // backdrop's canvases are, rather than stretched to the shell's size.
   return (
-    <canvas
-      ref={canvas}
+    <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-[45] h-full w-full rounded-[var(--radius-widget)]"
-    />
+      className="pointer-events-none absolute inset-0 z-[45] overflow-clip rounded-[var(--radius-widget)]"
+    >
+      <canvas ref={canvas} className="absolute top-0 left-0" />
+    </div>
   );
 }
 
@@ -344,45 +397,44 @@ function wireAt(x: number): number {
   return 5 + 4.5 * Math.sin(Math.PI * t);
 }
 
-/** Frost grown in from each corner, on a canvas of its own, drawn once a size. */
-function paintFrost(width: number, height: number, dpr: number, light: boolean): HTMLCanvasElement | null {
+/** How far frost reaches in from a corner, in CSS pixels: its piece's size. */
+const FROST_SIZE = 48;
+
+/**
+ * Frost grown in from a corner, drawn once as a piece of its own with the
+ * corner at its top left; turned to each corner as it is put there. Each of
+ * the four a little different, by `k`.
+ */
+function paintFrostCorner(k: number, dpr: number, light: boolean): HTMLCanvasElement | undefined {
   const out = document.createElement('canvas');
-  out.width = Math.round(width * dpr);
-  out.height = Math.round(height * dpr);
+  out.width = Math.ceil(FROST_SIZE * dpr);
+  out.height = Math.ceil(FROST_SIZE * dpr);
   const g = out.getContext('2d');
-  if (!g) return null;
+  if (!g) return undefined;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.strokeStyle = light ? 'rgba(120,145,175,0.45)' : 'rgba(220,235,250,0.3)';
   g.lineWidth = 0.8;
   g.lineCap = 'round';
-  const corners: [number, number, number, number][] = [
-    [3, 3, 1, 1],
-    [width - 3, 3, -1, 1],
-    [3, height - 3, 1, -1],
-    [width - 3, height - 3, -1, -1],
-  ];
-  corners.forEach(([cx, cy, sx, sy], k) => {
-    for (let i = 0; i < 7; i += 1) {
-      const a = (i / 6) * (Math.PI / 2);
-      const length = 26 + 14 * Math.sin(i * 2.1 + k);
-      const ex = cx + sx * Math.cos(a) * length;
-      const ey = cy + sy * Math.sin(a) * length;
+  const cx = 3;
+  const cy = 3;
+  for (let i = 0; i < 7; i += 1) {
+    const a = (i / 6) * (Math.PI / 2);
+    const length = 26 + 14 * Math.sin(i * 2.1 + k);
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.cos(a) * length, cy + Math.sin(a) * length);
+    g.stroke();
+    for (let j = 1; j < 4; j += 1) {
+      const mx = cx + (Math.cos(a) * length * j) / 4;
+      const my = cy + (Math.sin(a) * length * j) / 4;
+      const twig = 7 - j * 1.4;
       g.beginPath();
-      g.moveTo(cx, cy);
-      g.lineTo(ex, ey);
+      g.moveTo(mx, my);
+      g.lineTo(mx + Math.cos(a + 0.6) * twig, my + Math.sin(a + 0.6) * twig);
+      g.moveTo(mx, my);
+      g.lineTo(mx + Math.cos(a - 0.6) * twig, my + Math.sin(a - 0.6) * twig);
       g.stroke();
-      for (let j = 1; j < 4; j += 1) {
-        const mx = cx + (sx * Math.cos(a) * length * j) / 4;
-        const my = cy + (sy * Math.sin(a) * length * j) / 4;
-        const twig = 7 - j * 1.4;
-        g.beginPath();
-        g.moveTo(mx, my);
-        g.lineTo(mx + sx * Math.cos(a + 0.6) * twig, my + sy * Math.sin(a + 0.6) * twig);
-        g.moveTo(mx, my);
-        g.lineTo(mx + sx * Math.cos(a - 0.6) * twig, my + sy * Math.sin(a - 0.6) * twig);
-        g.stroke();
-      }
     }
-  });
+  }
   return out;
 }
