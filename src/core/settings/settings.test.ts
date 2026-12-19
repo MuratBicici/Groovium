@@ -272,6 +272,16 @@ describe('reading a config file somebody has edited', () => {
     const { loadSettings } = await import('@/core/settings');
     expect((await loadSettings()).drawerSide).toBe('right');
   });
+  it('has winter on unless it was turned off', async () => {
+    stored({});
+    const { loadSettings } = await import('@/core/settings');
+    expect((await loadSettings()).winter).toBe(true);
+    stored({ winter: false });
+    vi.resetModules();
+    const again = await import('@/core/settings');
+    expect((await again.loadSettings()).winter).toBe(false);
+  });
+
   it('rounds a notch somebody left as a fraction', async () => {
     // These were nought-to-one for an afternoon, and a config written then is
     // still on somebody's disk.

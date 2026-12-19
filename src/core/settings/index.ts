@@ -104,7 +104,9 @@ export interface Settings {
   /**
    * Winter on whatever theme is chosen: snow falling instead of the dust,
    * snow settling on the deck's buttons, a string of lights along the top and
-   * frost in the corners. An ornament, so off until asked for.
+   * frost in the corners. On unless turned off, for the season: a config
+   * from before winter came has no say in it, and one where it was turned off
+   * keeps it off.
    */
   winter: boolean;
   /**
@@ -334,7 +336,7 @@ export const DEFAULT_SETTINGS: Settings = {
   windowBorder: false,
   visualizer: true,
   windowGlow: false,
-  winter: false,
+  winter: true,
   sleepWhenHidden: true,
   scale: 1,
   themeFromCover: false,
@@ -424,7 +426,7 @@ export async function loadSettings(): Promise<Settings> {
     settings.equaliserBands = heldBands(settings.equaliserBands);
     settings.equaliserSaved = heldSaved(settings.equaliserSaved);
     settings.lyricsOn = settings.lyricsOn === true;
-    settings.winter = settings.winter === true;
+    settings.winter = settings.winter !== false;
     settings.backdrop = settings.backdrop !== false;
     settings.scale = nearestScale(Number(settings.scale));
     // And the sliders, which are numbers somebody could put anything in — a

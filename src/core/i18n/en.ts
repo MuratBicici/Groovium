@@ -652,7 +652,7 @@ export const en = {
   'settings.taskbarPreviewWindow': 'Window',
   'settings.taskbarPreviewCover': 'Cover',
   'settings.winter': 'Winter',
-  'settings.winterHint': 'Snow instead of the dust, snow settling on the buttons, lights along the top and frost in the corners. Click a button to shake its snow off.',
+  'settings.winterHint': 'Snow instead of the dust, snow on top of the window and on its buttons, lights round its edge and frost in the corners. Click a button to shake its snow off.',
   'settings.windowBorder': 'Window border',
   'settings.windowBorderHint': 'A hairline around the widget in the accent colour.',
   /** The bars behind the deck. The hint has to say what it listens to. */

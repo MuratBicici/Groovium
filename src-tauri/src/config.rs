@@ -111,10 +111,11 @@ pub struct Settings {
     #[serde(default)]
     pub window_glow: bool,
     /// Winter over whatever theme is chosen: snow instead of the dust, snow on
-    /// the window and its buttons, lights round its edge. An ornament, so off
-    /// unless asked for — and here, like every other field, or a save through
-    /// this struct would quietly drop it and winter would end with every launch.
-    #[serde(default)]
+    /// the window and its buttons, lights round its edge. On unless turned
+    /// off, including in a config written before the field existed — and here,
+    /// like every other field, or a save through this struct would quietly
+    /// drop it and winter would come back with every launch.
+    #[serde(default = "on_unless_turned_off")]
     pub winter: bool,
     /// Stop drawing while the window cannot be seen: in the tray, minimised,
     /// or buried under something full-screen.
@@ -281,7 +282,7 @@ impl Default for Settings {
             window_border: false,
             visualizer: on_unless_turned_off(),
             window_glow: false,
-            winter: false,
+            winter: true,
             sleep_when_hidden: true,
             scale: as_designed(),
             theme_from_cover: false,
@@ -615,6 +616,15 @@ mod tests {
             serde_json::from_str(r#"{"settings":{"backdrop":false,"backdropDust":-9}}"#).expect("parses");
         assert!(!chosen.settings.backdrop);
         assert_eq!(chosen.settings.backdrop_dust, -4);
+    }
+
+    #[test]
+    fn a_config_from_before_winter_has_it_on_and_one_that_turned_it_off_keeps_it_off() {
+        let config: AppConfig = serde_json::from_str(r#"{"settings":{}}"#).expect("parses");
+        assert!(config.settings.winter);
+        let chosen: AppConfig =
+            serde_json::from_str(r#"{"settings":{"winter":false}}"#).expect("parses");
+        assert!(!chosen.settings.winter);
     }
 
     #[test]
