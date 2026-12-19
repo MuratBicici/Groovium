@@ -29,7 +29,7 @@ import { usePlayerStore } from '@/core/store';
 import { useShown } from '@/platform/shown';
 import { useHeldTrack } from './DiscHold';
 import { DRAWER_WIDTH, PLAYER_WIDTH } from '@/platform/window';
-import { pacer } from '@/core/utils/pace';
+import { FRAME_RATE, frameRate, pacer, SAVING_RATE } from '@/core/utils/pace';
 
 /**
  * The light behind everything: the cover's colours turning with the record,
@@ -258,17 +258,24 @@ export function Backdrop({
       // No more than sixty a second however fast the screen is — see `pace`.
       // Except while the window or the record moves: then every frame the
       // screen draws, or the light trails behind the shell as it did at thirty.
-      if (!moved && !due(now)) return;
+      //
+      // Snow keeps sixty even when the window is not in focus or nothing
+      // plays: it falls faster and larger than dust, and at thirty it visibly
+      // stepped. Only battery saver — thirty with the window in focus — holds
+      // it back.
+      const t = tuning.current;
+      const saving = frameRate() === SAVING_RATE && document.hasFocus();
+      const snowing60 = t.snow && !saving;
+      if (!moved && !(snowing60 ? snowDue(now) : due(now))) return;
       // Capped, so a window that was hidden for a while does not come back to
       // all of that motion resolved in one step.
       owed += Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!playingRef.current && !moved && owed < 1 / 30) return;
+      if (!playingRef.current && !snowing60 && !moved && owed < 1 / 30) return;
       const seconds = owed;
       owed = 0;
 
       const still = prefersReducedMotion();
-      const t = tuning.current;
       const breathe = still ? 0 : BACKDROP_TUNING.breath(t.breath);
 
       // The level settles slowly, so it breathes rather than flickers, and
@@ -345,6 +352,7 @@ export function Backdrop({
     };
 
     const due = pacer();
+    const snowDue = pacer(FRAME_RATE);
     measure();
     frame = requestAnimationFrame(draw);
     return () => {
